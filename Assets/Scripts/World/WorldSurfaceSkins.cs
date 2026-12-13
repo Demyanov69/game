@@ -101,6 +101,13 @@ namespace EchoIslands
         {
             if (source == null || source.shader == null) return false;
             string shaderName = source.shader.name;
+            if (!dungeon)
+            {
+                if (source.HasProperty("_TextureSample9") || source.HasProperty("_DecalsTexture"))
+                    return false;
+                if (!source.HasProperty("_MainTex") && !source.HasProperty("_BaseMap") &&
+                    !source.HasProperty("_BaseTexture")) return false;
+            }
             if (shaderName.StartsWith("Echo/") ||
                 shaderName.Contains("Particle") || shaderName.Contains("Sprite") ||
                 shaderName.Contains("Unlit") || shaderName.Contains("Transparent")) return false;
@@ -133,6 +140,8 @@ namespace EchoIslands
             };
             var diffuse = source.HasProperty("_MainTex") ? source.GetTexture("_MainTex") :
                 source.HasProperty("_BaseMap") ? source.GetTexture("_BaseMap") : null;
+            if (diffuse == null && source.HasProperty("_BaseTexture"))
+                diffuse = source.GetTexture("_BaseTexture");
             if (diffuse != null) replacement.SetTexture("_MainTex", diffuse);
             if (source.HasProperty("_MainTex"))
             {

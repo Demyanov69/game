@@ -383,6 +383,8 @@ namespace EchoIslands
                 tiling = mat.GetTextureScale("_BaseMap");
                 offset = mat.GetTextureOffset("_BaseMap");
             }
+            if (texture == null && mat.HasProperty("_TextureSample2")) texture = mat.GetTexture("_TextureSample2");
+            if (texture == null && mat.HasProperty("_BaseTexture")) texture = mat.GetTexture("_BaseTexture");
             if (mat.HasProperty("_Color")) tint = mat.GetColor("_Color");
             else if (mat.HasProperty("_BaseColor")) tint = mat.GetColor("_BaseColor");
             bool isWorldTiled = mat.shader != null && mat.shader.name == "Echo/DungeonTriplanar";

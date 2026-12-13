@@ -34,11 +34,11 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Exteriorwallstexture:
-        m_Texture: {fileID: 2800000, guid: f4eb315dde56f204bb13b39760d2f3b1, type: 3}
+        m_Texture: {fileID: 2800000, guid: 50b5a47b06234e64a3c3a6f7ed84466f, type: 3}
         m_Scale: {x: 7.32, y: -2.14}
         m_Offset: {x: 0.17, y: 0.35}
     - _Interiorwallstexture:
-        m_Texture: {fileID: 2800000, guid: f4eb315dde56f204bb13b39760d2f3b1, type: 3}
+        m_Texture: {fileID: 2800000, guid: 50b5a47b06234e64a3c3a6f7ed84466f, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _TextureSample2:

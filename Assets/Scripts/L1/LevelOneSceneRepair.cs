@@ -109,6 +109,7 @@ namespace EchoIslands
                 orb.transform.position = pos;
                 EchoVisualOverhaul.ReskinOrb(orb.GetComponent<Orb>());
             }
+            SeatGardenFence();
             var portal = GameObject.Find("L1_ExitPortal");
             if (portal != null)
             {
@@ -129,6 +130,25 @@ namespace EchoIslands
             // The open-air tutorial now has the same safe respawn system as the
             // dungeons: staff, far river bank, spectral orb and final gateway.
             InstallFirstLevelCheckpoints(bridge.transform, orb, portal);
+        }
+
+        static void SeatGardenFence()
+        {
+            var fence = GameObject.Find("FENCE");
+            if (fence == null || Terrain.activeTerrain == null) return;
+            foreach (Transform section in fence.transform)
+            {
+                // Both moving leaves belong to the same pair of gateposts.
+                // Keep their hinges together when aligning the gate to the path.
+                var post = section.Find("PT_Medieval_Village_Gate_01_fixed");
+                var anchor = post != null ? post : section;
+                if (!anchor.TryGetComponent<MeshRenderer>(out var mesh)) continue;
+                float ground = GroundHeight(section.position);
+                float bottom = mesh.bounds.min.y;
+                float gap = bottom-ground;
+                if (gap > -.025f || gap < -.40f)
+                    section.position += Vector3.up * (-.12f-gap);
+            }
         }
 
         static void FitGardenPost(Transform post, float drop)
