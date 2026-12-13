@@ -20,8 +20,6 @@ namespace EchoIslands
         float coyoteTimer;
         Collider lastSurface;
         bool charged, boosted;
-        public const float ShieldDuration = 10f;
-        float shieldUntil, graceUntil;
         float lostFootingUntil;
 
         // A failing pane cannot be used as a springboard with a buffered jump.
@@ -29,23 +27,6 @@ namespace EchoIslands
         {
             lostFootingUntil = Time.time + duration;
             jumpBufferTimer = coyoteTimer = 0f;
-        }
-        public float ShieldRemaining => Mathf.Max(0f,shieldUntil - Time.time);
-
-        public void GrantShield()
-        {
-            shieldUntil = Time.time + ShieldDuration;
-        }
-
-        public bool BlockHit()
-        {
-            // Multiple trigger contacts in the same sweep count as one hit.
-            if (Time.time < graceUntil) return true;
-            if (ShieldRemaining <= 0f) return false;
-            shieldUntil = 0f;
-            graceUntil = Time.time + .95f;
-            LevelFlow.Instance.Notify("Щит разбит. Уходите с ловушки!", 1.4f);
-            return true;
         }
 
         public bool OnSpring => charged && coyoteTimer > 0f;
@@ -157,7 +138,7 @@ namespace EchoIslands
                     {
                         lastSurface = support.collider;
                         charged = lastSurface.TryGetComponent<SpringPad>(out _);
-                        if (lastSurface.TryGetComponent<LandingPad>(out var pad)) pad.Land(this);
+                        if (lastSurface.TryGetComponent<FragileStep>(out var tile)) tile.Land(this);
                     }
                 }
             }
@@ -198,6 +179,8 @@ namespace EchoIslands
         }
 
         public void SetSlippery(bool active) { slipUntil = active ? Time.time+.12f : 0f; }
+
+        public bool CanRide => isActiveAndEnabled && !IsTurningGravity && verticalSpeed <= 0f;
 
         public void ApplyExternalMotion(Vector3 motion)
         {
@@ -243,7 +226,7 @@ namespace EchoIslands
 
         public void ResetGravity()
         {
-            shieldUntil = graceUntil = lostFootingUntil = 0f;
+            lostFootingUntil = 0f;
             turnTime = 0f;
             EnableWallSensor(false);
             pitch = 0f;

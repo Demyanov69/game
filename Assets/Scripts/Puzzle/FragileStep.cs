@@ -6,10 +6,10 @@ namespace EchoIslands
     // A real landing starts the countdown. Normal stones and false panes
     // regenerate. A trapdoor stays open over its permanent lower landing.
     [RequireComponent(typeof(DungeonPhase))]
-    public sealed class FragileStep : LandingPad
+    public sealed class FragileStep : MonoBehaviour
     {
         public bool glass;
-        public PathReveal trapdoor;
+        public bool trapdoor;
         public Mesh fragments;
         public Material shardMaterial;
         static readonly int Deadline = Shader.PropertyToID("_BreakAt");
@@ -18,14 +18,15 @@ namespace EchoIslands
         DungeonPhase phase;
         Renderer skin, shards;
         const float GlassDelay = .16f;
-        bool started;
+        bool started, opened;
 
         void Awake()
         {
             phase = GetComponent<DungeonPhase>();
             skin = GetComponent<Renderer>();
             paint = new MaterialPropertyBlock();
-            SetDeadline(0f);
+            // A concealed floor looks like ordinary stone until the load gives way.
+            if (!trapdoor) SetDeadline(0f);
         }
 
         void SetDeadline(float value)
@@ -35,23 +36,23 @@ namespace EchoIslands
             skin.SetPropertyBlock(paint);
         }
 
-        public override void Land(FirstPersonController runner)
+        public void Land(FirstPersonController runner)
         {
             if (started) return;
             started = true;
             if (glass) runner.LoseFooting(GlassDelay + .21f);
-            if (trapdoor != null) LevelFlow.Instance.Notify("Останьтесь на люке. Внизу есть опора.",2f);
             StartCoroutine(Crumble());
         }
 
         IEnumerator Crumble()
         {
-            float delay = glass ? GlassDelay : 1.12f;
+            if (trapdoor) yield return new WaitForSeconds(1.05f);
+            float delay = glass ? GlassDelay : trapdoor ? .22f : 1.12f;
             SetDeadline(Time.time+delay);
             yield return new WaitForSeconds(delay);
+            opened = trapdoor;
             phase.SetBroken(true);
-            if (trapdoor != null) trapdoor.Open();
-            if (glass || trapdoor != null)
+            if (glass || trapdoor)
             {
                 if (shards == null)
                 {
@@ -72,7 +73,7 @@ namespace EchoIslands
                 }
                 shards.enabled = false;
             }
-            if (trapdoor != null) yield break;
+            if (trapdoor) yield break;
             yield return new WaitForSeconds(1.85f);
             Restore();
         }
@@ -87,8 +88,13 @@ namespace EchoIslands
         void OnDisable()
         {
             if (shards != null) shards.enabled = false;
-            if (started && phase != null && skin != null && (trapdoor == null || !trapdoor.IsOpen))
-                Restore();
+            if (!started || phase == null || skin == null) return;
+            if (!trapdoor) Restore();
+            else if (!opened)
+            {
+                started = false;
+                SetDeadline(-1f);
+            }
         }
     }
 }

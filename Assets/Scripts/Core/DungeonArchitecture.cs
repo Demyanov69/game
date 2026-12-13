@@ -8,7 +8,7 @@ namespace EchoIslands
     {
         // Reuse a single mesh per room profile, independent of world and heading.
         // Trim, mortar gaps, ironwork and arch stones don't create physics bodies.
-        static readonly Dictionary<Vector2, Mesh> galleries = new();
+        static readonly Dictionary<(float length,float height,float baseY), Mesh> galleries = new();
         static readonly Dictionary<Vector2, Mesh> gratings = new();
         static Mesh cryptPiers, sealArrows;
 
@@ -140,9 +140,9 @@ namespace EchoIslands
             return item;
         }
 
-        static Mesh Gallery(float length, float height, bool gravity, int bays)
+        static Mesh Gallery(float length, float height, bool gravity, int bays, float baseY = -3f)
         {
-            var key = new Vector2(length,height);
+            var key = (length,height,baseY);
             if (galleries.TryGetValue(key,out var existing) && existing != null) return existing;
             var stonework = new Masonry();
             float pitch = length/bays;
@@ -156,7 +156,7 @@ namespace EchoIslands
                 for (int side=-1; side<=1; side+=2)
                 {
                     float x = side*ribX;
-                    stonework.Block(x,(spring-3f)*.5f,z,width,spring+3f,.82f,.83f);
+                    stonework.Block(x,(spring+baseY)*.5f,z,width,spring-baseY,.82f,.83f);
                     stonework.Block(x,-.29f,z,width+.39f,1.08f,1.29f,.95f);
                     stonework.Block(x,.33f,z,width+.49f,.20f,1.40f,1.17f);
                     stonework.Block(x,spring-.40f,z,width+.18f,.50f,1.01f,.75f);
@@ -176,7 +176,7 @@ namespace EchoIslands
                     float near = side==1 ? start : end, far = side==1 ? end : start;
                     for (int row=0; row<12; row++)
                     {
-                        float y = Mathf.Lerp(-3f,height,row/12f), top = Mathf.Lerp(-3f,height,(row+1)/12f);
+                        float y = Mathf.Lerp(baseY,height,row/12f), top = Mathf.Lerp(baseY,height,(row+1)/12f);
                         float x = side*5.68f;
                         stonework.Quad(new Vector3(x,y,near),new Vector3(x,y,far),
                             new Vector3(x,top,far),new Vector3(x,top,near),.95f);

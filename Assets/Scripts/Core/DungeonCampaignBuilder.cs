@@ -159,7 +159,7 @@ namespace EchoIslands
             lightRoot.gameObject.AddComponent<DungeonSconce>().Configure(l, tint, strength);
         }
 
-        static DungeonHazard Hazard(GameObject go)
+        static void Hazard(GameObject go)
         {
             var collider = go.GetComponent<Collider>();
             if (collider != null) collider.isTrigger = true;
@@ -167,7 +167,7 @@ namespace EchoIslands
             var rb = go.AddComponent<Rigidbody>();
             rb.isKinematic = true;
             rb.useGravity = false;
-            return go.AddComponent<DungeonHazard>();
+            go.AddComponent<DungeonHazard>();
         }
 
         // Actual pointed spikes rather than featureless lethal boxes. Collision is a
@@ -216,7 +216,7 @@ namespace EchoIslands
             var rigid = pivot.gameObject.AddComponent<Rigidbody>();
             rigid.isKinematic = true;
             rigid.useGravity = false;
-            pivot.gameObject.AddComponent<DungeonHazard>().blockable = true;
+            pivot.gameObject.AddComponent<DungeonHazard>();
             var body = Empty(pivot, "Triangular iron spike mesh", Vector3.zero);
             body.localScale = new Vector3(.82f, height, .82f);
             var meshFilter = body.gameObject.AddComponent<MeshFilter>();
@@ -325,7 +325,7 @@ namespace EchoIslands
         static readonly Room[] Trials = {
             new(Course.Banks,"Янтарная лестница",90),
             new(Course.Lifts,"Шахта противовесов",-90),
-            new(Course.Beams,"Замок дозорных",-90),
+            new(Course.Beams,"Мостки дозорных",-90),
             new(Course.Blades,"Зал маятников",90),
             new(Course.Frost,"Хрустальный лёд",90),
             new(Course.Forge,"Зубцы горна",-90),
@@ -337,7 +337,7 @@ namespace EchoIslands
             new(Course.Gravity,"Ступени левой стены",90),
             new(Course.Gravity,"Стеклянный потолок",-90),
             new(Course.Gravity,"Переправа через шахту",90),
-            new(Course.Gravity,"Шифр четырёх граней",-90),
+            new(Course.Gravity,"Четыре грани",-90),
             new(Course.Gravity,"Осыпавшийся потолок",-90),
             new(Course.Gravity,"Паром хранителей",90)
         };
@@ -464,17 +464,27 @@ namespace EchoIslands
             Box(room,title,new Vector3(0f,-.36f,(from+to)*.5f),new Vector3(Width,.72f,to-from),floor);
         }
 
+        const float ArchiveLava = -DropDepth - 2.34f;
+
         static void Shell(Transform root, float length, float height, bool gravityRoom, int seed, bool fallingBlocks = false)
         {
             int bays = length > 30f ? 6 : 3;
             float pitch = length/bays;
-            LavaBed(root,new Vector3(0f,-2.58f,length*.5f),Width,length);
-            FittedMesh(root,Gallery(length,height,gravityRoom,bays),stoneTrim,Vector3.zero);
+            float baseY = fallingBlocks ? ArchiveLava-.4f : -3f;
+            LavaBed(root,new Vector3(0f,fallingBlocks ? ArchiveLava : -2.58f,length*.5f),Width,length);
+            FittedMesh(root,Gallery(length,height,gravityRoom,bays,baseY),stoneTrim,Vector3.zero);
+            if (fallingBlocks)
+            {
+                float depth = -baseY-.72f;
+                foreach (float z in new[] {.21f,length-.21f})
+                    Box(root,"Основание архива",new Vector3(0,baseY+depth*.5f,z),
+                        new Vector3(Width,depth,.42f),stone);
+            }
             for (int sign = -1; sign <= 1; sign += 2)
             {
                 var wall = root.gameObject.AddComponent<BoxCollider>();
-                wall.center = new Vector3(sign*Width*.5f,(height-3f)*.5f,length*.5f);
-                wall.size = new Vector3(.58f,height+3f,length);
+                wall.center = new Vector3(sign*Width*.5f,(height+baseY)*.5f,length*.5f);
+                wall.size = new Vector3(.58f,height-baseY,length);
                 for (int bay = 0; bay < bays; bay++)
                 {
                     float z = (bay+.5f)*pitch;
@@ -558,7 +568,7 @@ namespace EchoIslands
             save.id = id;
             save.hint = hint;
             Decoration(zone,"Бронзовая метка",new Vector3(0f,.014f,0f),new Vector3(2.7f,.027f,.95f),gold);
-            Decoration(zone,"Светящаяся руна",new Vector3(0f,.038f,0f),new Vector3(1.8f,.025f,.12f),cyan);
+            Decoration(zone,"Метка сохранения",new Vector3(0f,.038f,0f),new Vector3(1.8f,.025f,.12f),cyan);
         }
 
         static void TriggerBody(GameObject go)

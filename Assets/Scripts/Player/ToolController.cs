@@ -36,7 +36,6 @@ namespace EchoIslands
         {
             if (!Aim(out RaycastHit hit)) return;
 
-            if (hit.collider.TryGetComponent<RuneButton>(out var key)) { key.Press(); return; }
             var clock = hit.collider.GetComponentInParent<VaultClock>();
             if (clock != null) { clock.Activate(); return; }
 

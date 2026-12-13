@@ -227,7 +227,7 @@ namespace EchoIslands
             var visuals = model == null ? Array.Empty<Renderer>() : model.GetComponentsInChildren<Renderer>(true);
             phased.gameObject.AddComponent<DungeonPhase>().Configure(presence, collision, visuals, slidingGate: true);
 
-            Decoration(door,"Руна закрытого мира",new Vector3(0f,3.41f,0f),
+            Decoration(door,"Индикатор закрытого прохода",new Vector3(0f,3.41f,0f),
                 new Vector3(.66f,.20f,1.06f),presence==WorldPresence.Light?gold:cyan);
         }
 

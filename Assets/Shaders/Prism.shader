@@ -3,7 +3,7 @@ Shader "Echo/Prism"
     Properties
     {
         _Presence ("0 shared, 1 sun, 2 moon", Float) = 0
-        _Cracked ("Cracked pane", Float) = 0
+        _Weak ("Unstable reflection", Float) = 0
         _BreakAt ("Shatter deadline", Float) = 0
         _Scatter ("Shard flight", Float) = -1
         _Stone ("Stone debris", Float) = 0
@@ -25,7 +25,7 @@ Shader "Echo/Prism"
             #include "UnityCG.cginc"
             #include "EchoShift.cginc"
 
-            float _Presence, _Cracked, _BreakAt, _Scatter, _Stone;
+            float _Presence, _Weak, _BreakAt, _Scatter, _Stone;
             float4 _NextStep;
 
             struct Varyings
@@ -112,7 +112,7 @@ Shader "Echo/Prism"
                         centre = 1-smoothstep(-aa,aa,sun);
                     }
                     half crack = 0;
-                    if (_Cracked>.5)
+                    if (_BreakAt > 0)
                     {
                         float seam = p.x + .58*p.y + .41*abs(abs(p.y+.09)-.35);
                         float split = p.y-.32*p.x-.52*abs(p.x-.18);
@@ -123,6 +123,10 @@ Shader "Echo/Prism"
                     }
                     float sweep = frac(p.x*.31+p.y*.19-_Time.y*.17);
                     half shine = stroke(sweep-.45,.027,.02)+.52*stroke(sweep-.34,.053,.025);
+                    // Identical etching on both panes. Only a faint secondary
+                    // reflection moves out of step before the first impact.
+                    float echo = sweep-.56-.036*sin(_Time.y*3.1)*_Weak;
+                    shine += .32*stroke(echo,.027,.014);
                     half polish = saturate(band + trim*.63 + corners*.65 + ring + centre);
                     half glow = _BreakAt>0 ? saturate(1-(_BreakAt-_Time.y)*6.25) : 0;
                     half3 baseColor = lerp(half3(.085,.17,.285),half3(.083,.064,.21),_EchoWorldBlend);

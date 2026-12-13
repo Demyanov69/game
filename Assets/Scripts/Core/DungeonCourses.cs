@@ -26,17 +26,23 @@ namespace EchoIslands
         {
             return s.offset + (s.feature switch {
                 Feature.Sweep => -.87f,
-                Feature.TeethLeft => 1.03f,
-                Feature.TeethRight => -1.03f,
                 Feature.SpikeLeft => .58f,
                 Feature.SpikeRight => -.58f,
                 _ => 0f
             });
         }
 
+        static (float x,float y,float z,float period) MotionAt(Step[] steps,int index,bool wall)
+        {
+            var step = steps[index];
+            if (step.feature != Feature.Slide && step.feature != Feature.Lift && step.feature != Feature.Ferry)
+                return default;
+            return RailFor(step,wall,Lane(steps[index-1]),Lane(steps[index+1]));
+        }
+
         static readonly int HintMark = Shader.PropertyToID("_NextStep");
 
-        static void Inlay(GameObject tile, Step[] steps, int index, MaterialPropertyBlock paint, bool mirror = false)
+        static void Inlay(GameObject tile, Step[] steps, int index, MaterialPropertyBlock paint, bool wall, bool mirror = false)
         {
             var here = steps[index];
             if (index+1 == steps.Length) return;
@@ -45,7 +51,7 @@ namespace EchoIslands
             // Each arm of the fork leads to a different world. Both are valid.
             if (next.feature == Feature.Fork && here.feature != Feature.Fork) return;
             var world = next.phase;
-            // The ring, rather than a directional arrow, identifies good glass.
+            // Guide the player to the row without disclosing a safe side.
             float aim = next.feature == Feature.Glass ? 0f : Lane(next);
             if (mirror && next.feature == Feature.Fork)
             {
@@ -53,7 +59,11 @@ namespace EchoIslands
                 world = world == WorldPresence.Light ? WorldPresence.Dark : WorldPresence.Light;
             }
             float from = mirror ? -Lane(here) : Lane(here);
-            float slope = (aim-from)/(next.z-here.z);
+            // Aim between the departure and arrival stops, not the rail centres.
+            var departure = MotionAt(steps,index,wall);
+            var arrival = MotionAt(steps,index+1,wall);
+            float run = next.z - arrival.z - here.z - departure.z;
+            float slope = here.feature == Feature.Glass ? 0f : (aim-arrival.x-from-departure.x)/run;
             float lane = from - (mirror ? -here.offset : here.offset);
             paint.SetVector(HintMark,new Vector4(slope,lane,(float)world,here.feature == Feature.Spring ? 1f : 0f));
             tile.GetComponent<Renderer>().SetPropertyBlock(paint);
@@ -70,13 +80,12 @@ namespace EchoIslands
                 arrow.transform.localRotation = Quaternion.LookRotation(new Vector3(Lane(first),0,first.z-5.75f));
             }
             GravitySide side = GravitySide.Floor;
-            Transform segment = room;
-            int revealUntil = -1;
             for (int i=0; i<steps.Length; i++)
             {
                 Step s = steps[i];
                 Quaternion frame = Quaternion.LookRotation(Vector3.forward,FaceUp(side));
-                float rise = s.rise + (s.feature==Feature.Lift && side!=GravitySide.Floor ? .30f : 0f);
+                bool wall = side == GravitySide.LeftWall || side == GravitySide.RightWall;
+                float rise = s.rise + (s.feature == Feature.Slide && side != GravitySide.Floor ? .42f : 0f);
                 Vector3 surface = FacePoint(side,s.z) + frame * new Vector3(s.offset,rise,0);
                 // Both the launch pad and its receiver survive a world change.
                 if (s.turn.HasValue)
@@ -86,52 +95,30 @@ namespace EchoIslands
                     Deck(room,"Печать",surface,size,WorldPresence.Both,platformTile,frame);
                     var receiver = Deck(room,"Приёмная плита",FacePoint(next,s.z),size,WorldPresence.Both,platformTile,
                         Quaternion.LookRotation(Vector3.forward,FaceUp(next)));
-                    Inlay(receiver,steps,i,paint);
+                    Inlay(receiver,steps,i,paint,next == GravitySide.LeftWall || next == GravitySide.RightWall);
                     GravitySeal(room,side,next,s.z,!timed && s.phase != WorldPresence.Both,
                         s.phase==WorldPresence.Light ? WorldKind.Light : WorldKind.Dark,s.barrier);
                     side = next;
                     continue;
                 }
 
-                if (i > revealUntil) segment = room;
                 bool beam = s.feature == Feature.Beam;
                 float thickness = s.feature == Feature.Glass ? .205f : .43f;
-                var stage = Deck(segment,beam?"Балка":"Опора",surface,new Vector3(s.width,thickness,s.depth),s.phase,
+                var stage = Deck(room,beam?"Балка":"Опора",surface,new Vector3(s.width,thickness,s.depth),s.phase,
                     beam ? wood : s.feature==Feature.Ice ? ice : platformTile,frame);
-                if (s.feature != Feature.Trapdoor) Inlay(stage,steps,i,paint);
+                if (s.feature != Feature.Trapdoor) Inlay(stage,steps,i,paint,wall);
                 switch (s.feature)
                 {
-                    case Feature.Pressure:
-                    case Feature.RuneLock:
                     case Feature.Trapdoor:
-                        // Link only the following jump chain, never a gravity transfer.
-                        revealUntil = i;
-                        while (revealUntil < i+2 && revealUntil+1 < steps.Length && !steps[revealUntil+1].turn.HasValue)
-                            revealUntil++;
-                        segment = Empty(room,"Скрытый путь",Vector3.zero);
-                        segment.gameObject.SetActive(false);
-                        var reveal = stage.AddComponent<PathReveal>();
-                        reveal.path = segment;
-                        if (s.feature == Feature.Trapdoor)
-                        {
-                            var below = Deck(room,"Нижняя опора",surface-frame*Vector3.up*DropDepth,
-                                new Vector3(s.width+.20f,.42f,s.depth+.18f),WorldPresence.Both,platformTile,frame);
-                            Inlay(below,steps,i,paint);
-                            MarkDeck(stage,3f);
-                            Breakable(stage,false,reveal);
-                        }
-                        else BuildSwitch(room,stage,surface,frame,reveal,s.feature == Feature.RuneLock,side,steps[i+1].phase);
+                        var landing = LowerGallery(room,s,height);
+                        Inlay(landing,steps,i,paint,wall);
+                        Breakable(stage,false);
                         break;
                     case Feature.Glass:
                         TwinPanes(room,stage,surface,frame,s);
                         break;
-                    case Feature.Ward:
-                        stage.AddComponent<WardPad>();
-                        MarkDeck(stage,1f);
-                        break;
-                    case Feature.TeethLeft:
-                    case Feature.TeethRight:
-                        SpikeRack(room,stage,surface,frame,s.feature == Feature.TeethLeft ? -1 : 1);
+                    case Feature.Teeth:
+                        SpikeRack(stage);
                         break;
                     case Feature.Spring:
                         stage.AddComponent<SpringPad>();
@@ -143,13 +130,18 @@ namespace EchoIslands
                     case Feature.Lift:
                     case Feature.Ferry:
                         var mover = stage.AddComponent<MovingDungeonPlatform>();
-                        mover.travel = frame * (s.feature switch {
-                            Feature.Slide => Vector3.right*(timed ? .68f : 1.04f),
-                            Feature.Ferry => Vector3.forward*FerryTravel,
-                            _ => Vector3.up*.29f
-                        });
-                        mover.period = s.feature == Feature.Ferry ? 5.8f : 3.65f + i%3*.45f;
-                        if (s.feature == Feature.Ferry) MarkDeck(stage,2f);
+                        var motion = MotionAt(steps,i,wall);
+                        mover.travel = frame * new Vector3(motion.x,motion.y,motion.z);
+                        mover.period = motion.period;
+                        mover.timed = timed;
+                        if (s.feature == Feature.Ferry)
+                        {
+                            var skin = stage.GetComponent<Renderer>();
+                            skin.GetPropertyBlock(paint);
+                            paint.SetFloat("_Ferry",1f);
+                            skin.SetPropertyBlock(paint);
+                            paint.Clear();
+                        }
                         break;
                     case Feature.Sweep:
                         stage.GetComponent<MeshRenderer>().sharedMaterial = s.phase==WorldPresence.Dark ? moonSpindle : spindleTile;
@@ -172,7 +164,7 @@ namespace EchoIslands
                         var other = s.phase==WorldPresence.Dark ? WorldPresence.Light : WorldPresence.Dark;
                         var reflection = Deck(room,"Зеркальный путь",new Vector3(-s.offset,s.rise,s.z),
                             new Vector3(s.width,.43f,s.depth),other,wood,frame);
-                        Inlay(reflection,steps,i,paint,true);
+                        Inlay(reflection,steps,i,paint,wall,true);
                         break;
                 }
             }
@@ -195,7 +187,7 @@ namespace EchoIslands
             var hub = Empty(room,"Ось лезвия",center);
             hub.localRotation = rotation;
             var beam = Box(hub,"Вращающееся лезвие",Vector3.zero,new Vector3(span,.19f,.32f),metal);
-            Hazard(beam).blockable = true;
+            Hazard(beam);
             hub.gameObject.AddComponent<SpinningDungeonHazard>().degreesPerSecond = speed;
             Decoration(hub,"Ось на опоре",new Vector3(0,-.235f,0),new Vector3(.21f,.57f,.21f),metal);
             Decoration(hub,"Колпачок",new Vector3(0,.15f,0),new Vector3(.34f,.13f,.34f),gold);
@@ -206,7 +198,7 @@ namespace EchoIslands
         {
             Decoration(room,"Гнездо плиты",position+Vector3.up*.462f,new Vector3(2.16f,.044f,1.84f),metal);
             var block = Box(room,"Осыпавшаяся плита свода",position,new Vector3(1.8f,.88f,1.56f),stone);
-            Hazard(block).blockable = true;
+            Hazard(block);
             block.AddComponent<FallingDungeonBlock>().triggerDistance = 2.15f;
         }
 
