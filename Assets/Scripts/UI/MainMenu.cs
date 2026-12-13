@@ -1,7 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using static EchoIslands.PixelUI;
+using static EchoIslands.GameUI;
 
 namespace EchoIslands
 {
@@ -13,7 +13,8 @@ namespace EchoIslands
         Page page, returnPage;
         bool open = true, startedPlay, sceneHidden;
         static bool? resumeFirstLevel;
-        Texture2D backdrop;
+        RenderTexture backdrop;
+        Texture2D shade;
         Camera viewCamera;
         int gameCullingMask;
         CameraClearFlags gameClearFlags;
@@ -25,8 +26,14 @@ namespace EchoIslands
 
         void Awake()
         {
-            backdrop = Resources.Load<Texture2D>("EchoMenu/Sanctuary");
-            PixelUI.Load();
+            shade = new Texture2D(128,1,TextureFormat.RGBA32,false);
+            shade.wrapMode = TextureWrapMode.Clamp;
+            for (int i=0;i<shade.width;i++)
+            {
+                float t = Mathf.InverseLerp(.08f,.73f,(float)i/(shade.width-1));
+                shade.SetPixel(i,0,new Color(.03f,.025f,.034f,Mathf.SmoothStep(.71f,.045f,t)));
+            }
+            shade.Apply(false,true);
         }
 
         IEnumerator Start()
@@ -53,6 +60,13 @@ namespace EchoIslands
 
         void Update()
         {
+            if (open && !reloading && (backdrop == null || !backdrop.IsCreated()))
+            {
+                if (backdrop == null)
+                    backdrop = new RenderTexture(1440,810,24,RenderTextureFormat.ARGB32)
+                        { name="Хрустальный лёд", useMipMap=false };
+                DungeonCampaignBuilder.PhotographHall(backdrop);
+            }
             if (flow != null && flow.InTransit) return;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -146,36 +160,40 @@ namespace EchoIslands
         void Scenery()
         {
             if (!Drawing) return;
-            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.blackTexture);
-            GUI.DrawTexture(Box(-480,0,960,270),backdrop);
-            float t = Time.unscaledTime;
-            for (int i=0;i<2;i++)
-            {
-                int x = i == 0 ? -91 : 91;
-                int frame = ((int)(t*10)+3*i)%8;
-                Sprite(Box(x-7,103,15,21),142+15*frame,10+21*i,15,21);
-                for (int k=0;k<4;k++)
-                {
-                    float age = Mathf.Repeat(t*.56f+k*.25f+i*.41f,1f);
-                    Color col = i == 0 ? Gold : Ice;
-                    col.a = 1-age;
-                    Fill(Box(x+Mathf.Round(Mathf.Sin(k*4+age*7)*6),Mathf.Round(114-age*29),1,1),col);
-                }
-            }
-            if (page == Page.Home) Sprite(Box(-87,38,172,24),0,137,172,24);
-            else
-            {
-                string heading = page switch {
-                    Page.Pause => "Пауза", Page.Chapters => "Уровни",
-                    Page.Settings => "Настройки", Page.Confirm => "Удалить прогресс?", _ => "Победа"
-                };
-                Text(heading,Box(0,48,0,0).center,Unit*(page==Page.Confirm ? 1.5f : 2f),Gold);
-            }
+            var screen = new Rect(0,0,Screen.width,Screen.height);
+            Fill(screen,Ink);
+            if (backdrop != null && backdrop.IsCreated())
+                GUI.DrawTexture(screen,backdrop,ScaleMode.ScaleAndCrop);
+            GUI.DrawTexture(screen,shade);
+
+            string heading = page switch {
+                Page.Home => "Echo Islands", Page.Pause => "Пауза",
+                Page.Chapters => "Уровни", Page.Settings => "Настройки",
+                Page.Confirm => "Удалить прогресс?", _ => "Победа"
+            };
+            float top = page switch {
+                Page.Home => GameProgress.HasSave ? 86f : 99f,
+                Page.Confirm => 125f, Page.Win => 112f, _ => 75f
+            };
+            float font = page == Page.Home ? 17f : page == Page.Confirm ? 11f : 14f;
+            Label(Box(-68,top-32,148,25),heading,font*Unit,Cream,TextAnchor.MiddleLeft,true);
+        }
+
+        static void Lock(Rect area)
+        {
+            Color dim = new Color32(163,155,144,255);
+            float s = Unit;
+            float x = area.xMax-14*s,y = area.center.y-4*s;
+            Fill(new Rect(x+s,y,5*s,s),dim);
+            Fill(new Rect(x+s,y+s,s,3*s),dim);
+            Fill(new Rect(x+5*s,y+s,s,3*s),dim);
+            Fill(new Rect(x,y+3*s,7*s,5*s),dim);
+            Fill(new Rect(x+3*s,y+4*s,s,2*s),Ink);
         }
 
         bool Button(int y,string label,bool active=true)
         {
-            Rect area = Box(-68,y,136,24);
+            Rect area = Box(-68,y,136,21);
             var e = Event.current;
             int id = active ? row++ : -1;
             bool inside = active && !keyboard && area.Contains(e.mousePosition);
@@ -193,12 +211,17 @@ namespace EchoIslands
             else if (Drawing && active && !selected && hover == id) hover = -1;
             Rect hitArea = area;
             bool down = selected && (Input.GetMouseButton(0) || clicked);
-            int state = !active ? 3 : down ? 2 : selected ? 1 : 0;
-            if (down) area.y += Unit;
-            Sprite(area,0,state*24,136,24);
-            if (!active) Sprite(Box(-63,y+6,9,9),141,0,9,9);
-            Text(label,new Vector2(area.center.x,area.center.y-Unit),Unit*(label.Length>16 ? .94f : 1f),
-                !active ? new Color32(166,145,143,255) : selected ? Color.white : Cream);
+            if (down) area.y += Unit*.6f;
+            Color panel = !active ? new Color32(23,21,21,154) : selected ?
+                new Color32(84,58,33,236) : new Color32(31,27,25,222);
+            Fill(area,panel);
+            Fill(new Rect(area.x,area.y,area.width,Mathf.Max(1,.35f*Unit)),
+                selected ? Gold : new Color32(211,188,153,75));
+            if (selected) Fill(new Rect(area.x,area.y,1.35f*Unit,area.height),Gold);
+            if (!active) Lock(area);
+            float inset = (selected ? 10f : 8f)*Unit;
+            Label(new Rect(area.x+inset,area.y,area.width-inset,area.height),label,7.3f*Unit,
+                !active ? new Color32(167,159,149,255) : selected ? Color.white : Cream);
             if (!active || !(GUI.Button(hitArea,GUIContent.none,GUIStyle.none) || clicked && selected)) return false;
             clicked = false;
             EchoSound.Play(Cue.Click);
@@ -298,16 +321,15 @@ namespace EchoIslands
                 else EchoSound.RefreshVolumes();
                 e.Use();
             }
-            Text(label,Box(-35,y,0,0).center,Unit,Cream);
-            Fill(Box(1,y-2,64,5),new Color32(86,57,51,255));
-            Fill(Box(2,y-1,62,3),Ink);
+            Label(Box(-60,y-6,59,12),label,6.5f*Unit,Cream);
+            Fill(Box(3,y-1,60,2),new Color32(85,77,69,255));
             Fill(Box(3,y-1,60*t,2),Gold);
-            Sprite(Box(Mathf.Round(-1+60*t),y-4,9,9),151,0,9,9);
+            Fill(Box(2+60*t,y-3,2,6),Cream);
         }
 
         void Settings()
         {
-            Fill(Box(-66,74,132,54),new Color32(20,12,22,208));
+            Fill(Box(-68,74,136,53),Ink);
             Slider(81,"Громкость","echo_volume",.85f);
             Slider(94,"Музыка","echo_music",.56f);
             Slider(107,"Звуки","echo_sfx",.88f);
@@ -318,6 +340,15 @@ namespace EchoIslands
             else if (Button(205,"Назад")) PageTo(returnPage);
         }
 
-        void OnDestroy() => ShowScene(true);
+        void OnDestroy()
+        {
+            ShowScene(true);
+            if (backdrop != null)
+            {
+                backdrop.Release();
+                Destroy(backdrop);
+            }
+            if (shade != null) Destroy(shade);
+        }
     }
 }

@@ -9,7 +9,6 @@ Shader "Echo/Runestone"
         _BreakAt ("Crumble deadline", Float) = -1
         _Rotor ("Marked rotor radius", Float) = 0
         _Wood ("Oak", Float) = 0
-        _Ferry ("Shuttle rails", Float) = 0
         _SpikeGrid ("Columns, rows, warning state", Vector) = (0,0,0,0)
     }
 
@@ -28,7 +27,7 @@ Shader "Echo/Runestone"
             #include "EchoShift.cginc"
             sampler2D _MainTex;
             float4 _NextStep; // slope, safe offset, next phase, launch boost
-            float _Presence, _Ice, _Wood, _Rotor, _BreakAt, _Ferry;
+            float _Presence, _Ice, _Wood, _Rotor, _BreakAt;
             float4 _SpikeGrid;
             struct Varyings
             {
@@ -129,13 +128,6 @@ Shader "Echo/Runestone"
                     top = lerp(top,lerp(half3(.13,.065,.09), half3(1,.19,.015),warning),
                         fracture*(1-symbol));
                     body += warning*half3(.68,.075,.015);
-                }
-                [branch] if (_Ferry > .5)
-                {
-                    float2 rail = float2(abs(q.x)-i.size.x*.344,q.y);
-                    float dash = abs(frac((rail.y + abs(rail.x)*.82)*2.1-_Time.y*1.08)-.5);
-                    half arrows = inside(max(abs(rail.x)-.20,max(abs(rail.y)-.75,dash-.121)),.016);
-                    top = lerp(top,half3(1,.67,.21),arrows);
                 }
                 [branch] if (_SpikeGrid.x > .5)
                 {

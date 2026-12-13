@@ -10,6 +10,7 @@ namespace EchoIslands
         static readonly int Phase = Shader.PropertyToID("_Phase");
         Material ink;
         WorldState world;
+        DeathGlitch glitch;
         int style;
         float progress;
 
@@ -25,13 +26,27 @@ namespace EchoIslands
         {
             style = (portal ? 3 : 1)+(entering ? 1 : 0);
             progress = time;
+            if (style == 1)
+            {
+                if (glitch == null)
+                {
+                    glitch = gameObject.AddComponent<DeathGlitch>();
+                    glitch.enabled = false;
+                }
+                glitch.SetFrame(time);
+            }
+            else if (glitch != null) glitch.enabled = false;
         }
 
-        public void Clear() => style = 0;
+        public void Clear()
+        {
+            style = 0;
+            if (glitch != null) glitch.enabled = false;
+        }
 
         void OnPostRender()
         {
-            if (ink == null) return;
+            if (ink == null || style == 1 && glitch != null && glitch.enabled) return;
             bool shift = style == 0;
             if (shift && (world == null || !world.IsTransitioning || Time.timeScale<=0f)) return;
             bool dark = world != null && world.Target == WorldKind.Dark;

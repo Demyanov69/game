@@ -11,7 +11,7 @@ Shader "Echo/Veil"
             #pragma fragment frag
             #pragma target 3.0
             #include "UnityCG.cginc"
-            // 0 cast, 1 collapse, 2 rebirth, 3 portal mouth, 4 emergence
+            // 0 cast, 1 fallback fade, 2 rebirth, 3 portal mouth, 4 emergence
             float4 _Phase;
             struct Varyings { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
             Varyings vert(float4 vertex:POSITION)
@@ -49,19 +49,7 @@ Shader "Echo/Veil"
                     return half4(lerp(tint,float3(1,1,.95),saturate(crest)),
                                  pulse*(.52*crest+mist+edge)*smoothstep(.045,.15,r));
                 }
-                [branch] if (mode<1.5)
-                {
-                    // Jagged silhouettes close around a shrinking aperture.
-                    float wedge = a*7;
-                    float chip = hash(floor(wedge));
-                    float crack = abs(frac(wedge)-.5);
-                    float front = dist - (1.32 - 1.62*t) + .21*chip - crack*.2;
-                    float lip = band(front,.09);
-                    float split = band(crack-.49,.034)*smoothstep(-.28,.04,front);
-                    float red = saturate(lip+split*.65+.16*chip)*pulse;
-                    return half4(lerp(night,float3(1,.19,.075),red),
-                        saturate(smoothstep(-.08,.015,front)+pulse*(.25+.28*dist+split)));
-                }
+                if (mode<1.5) return half4(night,smoothstep(0,.95,t));
                 [branch] if (mode<2.5)
                 {
                     float iris = dist + .025*sin(a*7-t*9) + .18-1.5*t;

@@ -32,10 +32,10 @@ namespace EchoIslands
             });
         }
 
-        static (float x,float y,float z,float period) MotionAt(Step[] steps,int index,bool wall)
+        static (float x,float y,float period) MotionAt(Step[] steps,int index,bool wall)
         {
             var step = steps[index];
-            if (step.feature != Feature.Slide && step.feature != Feature.Lift && step.feature != Feature.Ferry)
+            if (step.feature != Feature.Slide && step.feature != Feature.Lift)
                 return default;
             return RailFor(step,wall,Lane(steps[index-1]),Lane(steps[index+1]));
         }
@@ -62,7 +62,7 @@ namespace EchoIslands
             // Aim between the departure and arrival stops, not the rail centres.
             var departure = MotionAt(steps,index,wall);
             var arrival = MotionAt(steps,index+1,wall);
-            float run = next.z - arrival.z - here.z - departure.z;
+            float run = next.z - here.z;
             float slope = here.feature == Feature.Glass ? 0f : (aim-arrival.x-from-departure.x)/run;
             float lane = from - (mirror ? -here.offset : here.offset);
             paint.SetVector(HintMark,new Vector4(slope,lane,(float)world,here.feature == Feature.Spring ? 1f : 0f));
@@ -128,20 +128,14 @@ namespace EchoIslands
                         break;
                     case Feature.Slide:
                     case Feature.Lift:
-                    case Feature.Ferry:
                         var mover = stage.AddComponent<MovingDungeonPlatform>();
                         var motion = MotionAt(steps,i,wall);
-                        mover.travel = frame * new Vector3(motion.x,motion.y,motion.z);
+                        var normal = FaceUp(side);
+                        mover.travel = s.feature == Feature.Lift
+                            ? normal * motion.y
+                            : Vector3.Cross(normal,Vector3.forward) * motion.x;
                         mover.period = motion.period;
                         mover.timed = timed;
-                        if (s.feature == Feature.Ferry)
-                        {
-                            var skin = stage.GetComponent<Renderer>();
-                            skin.GetPropertyBlock(paint);
-                            paint.SetFloat("_Ferry",1f);
-                            skin.SetPropertyBlock(paint);
-                            paint.Clear();
-                        }
                         break;
                     case Feature.Sweep:
                         stage.GetComponent<MeshRenderer>().sharedMaterial = s.phase==WorldPresence.Dark ? moonSpindle : spindleTile;

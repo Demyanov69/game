@@ -8,7 +8,7 @@ namespace EchoIslands
         enum Feature
         {
             Plain, Ice, Beam, Sweep, Slide, Lift, Spring, SpikeLeft, SpikeRight, Fragile, Hammer, Fork,
-            Ferry, Glass, Trapdoor, Teeth
+            Glass, Trapdoor, Teeth
         }
 
         // Coordinates in metres relative to the current running surface. Positive
@@ -43,21 +43,18 @@ namespace EchoIslands
             => new(z,1.10f*safeSide,phase,1.96f,1.98f,rise,Feature.Glass);
         static Step Teeth(float z,float x)
             => new(z,x,Both,3.32f,2.14f,feature:Feature.Teeth);
-        static Step Slide(float z,WorldPresence phase)
-            => new(z,0,phase,1.66f,1.62f,feature:Feature.Slide);
+        static Step Slide(float z,WorldPresence phase,float x=0f)
+            => new(z,x,phase,1.76f,1.92f,feature:Feature.Slide);
         static Step Lift(float z,float x,WorldPresence phase)
             => new(z,x,phase,2.18f,1.79f,1.02f,Feature.Lift);
-        static Step Ferry(float z,float x,WorldPresence phase)
-            => new(z,x,phase,2.46f,1.82f,feature:Feature.Ferry);
 
-        // Half of the travel, in the player's local gravity frame. Approach on
-        // the near side of the gap and leave from the far side of the rail.
-        static (float x,float y,float z,float period) RailFor(Step step,bool wall,float from,float to)
+        // The only allowed axes are across the room or along the local up
+        // direction. The rail never changes the distance along the course.
+        static (float x,float y,float period) RailFor(Step step,bool wall,float from,float to)
         {
-            if (step.feature == Feature.Ferry) return (0f,0f,3.86f,6.2f);
-            if (step.feature == Feature.Lift) return (0f,.96f,.56f,4.8f);
+            if (step.feature == Feature.Lift) return (0f,.96f,4.8f);
             float sign = from > to ? -1f : 1f;
-            return (sign * (wall ? 2.67f : 3.34f),0f,wall ? 1.48f : 1.25f,5.6f);
+            return (sign * (wall ? 2.67f : 3.34f),0f,5.6f);
         }
 
         const float DropDepth = 4.12f;
@@ -74,7 +71,8 @@ namespace EchoIslands
             },
             new Step[] {
                 Rest(10.24f,1.98f),Slide(14.55f,Light),new(18.6f,-2.16f,Dark),
-                Ferry(25.26f,-.04f,Both),new(31.92f,1.66f,Light),
+                new(21.86f,-1.85f,Light),Slide(25.26f,Both),new(28.7f,1.95f,Dark),
+                new(31.92f,1.66f,Light),
                 Lift(35.85f,.5f,Light),new(39.35f,-1,Dark,rise:.80f),new(42.85f,0,Light)
             },
             new Step[] {
@@ -134,7 +132,7 @@ namespace EchoIslands
             },
             // 3. Cross between opposite walls. The first moving stone is a safe rest.
             new Step[] {
-                Gate(10.1f,RightWall,Light),Slide(14f,Both),
+                Gate(10.1f,RightWall,Light),Slide(14.42f,Both,.84f),
                 new(17.85f,.86f,Dark,2.53f,2.06f,feature:Feature.Spring),new(24.54f,-.23f,Light,2.84f,2.21f),
                 Gate(28.83f,LeftWall,Both,false),Lift(32.77f,-.6f,Light),
                 new(36.3f,-1.21f,Dark,rise:.74f),new(39.85f,-.6f,Light,3.18f,1.85f,feature:Feature.SpikeLeft),new(43.4f,.74f,Dark),
@@ -155,11 +153,12 @@ namespace EchoIslands
                 new(35.45f,.24f,Dark,feature:Feature.Fragile),Gate(39.45f,Floor,Both,false),
                 new(43.21f,-1.26f,Light,feature:Feature.Ice),new(46.67f,-1.35f,Dark,3.18f,1.84f,feature:Feature.SpikeLeft),new(50.14f,-.58f,Light)
             },
-            // 6. Ride the shuttle on the left wall, dodge the blade on the right, then change to the ceiling.
+            // 6. Ride the lift on the left wall, dodge the blade on the right, then change to the ceiling.
             new Step[] {
-                Gate(10.05f,LeftWall,Light,false),Ferry(16.54f,.28f,Dark),
+                Gate(10.05f,LeftWall,Light,false),new(13.34f,-1.08f,Dark),
+                Lift(16.64f,.18f,Dark),new(19.84f,1.12f,Light,2.2f,1.77f,.68f),
                 Gate(23.1f,RightWall,Dark),Rest(27.06f,-.68f),Rotor(31.22f,Light),
-                Gate(35.44f,Ceiling,Dark,false),Slide(39.38f,Dark),
+                Gate(35.44f,Ceiling,Dark,false),Slide(39.81f,Dark),
                 new(43.09f,1.43f,Light,3.18f,1.84f,feature:Feature.SpikeLeft),Gate(47.02f,Floor,Dark),new(50.32f,0,Dark)
             }
         };

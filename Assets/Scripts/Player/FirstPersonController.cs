@@ -41,7 +41,7 @@ namespace EchoIslands
             if (stride < 2.12f) return;
             stride %= 2.12f;
             rightFoot = !rightFoot;
-            EchoSound.Play(dungeonMovement ? Cue.Stone : Cue.Grass,.42f,rightFoot ? 1.06f : .93f);
+            EchoSound.Play(dungeonMovement ? Cue.Stone : Cue.Grass,.33f,rightFoot ? 1.06f : .93f);
         }
 
         // A failing pane cannot be used as a springboard with a buffered jump.

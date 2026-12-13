@@ -1,5 +1,5 @@
 using UnityEngine;
-using static EchoIslands.PixelUI;
+using static EchoIslands.GameUI;
 
 namespace EchoIslands
 {
@@ -12,7 +12,6 @@ namespace EchoIslands
         string notice, focus, timerText;
         float noticeUntil, nextFocus;
 
-        void Awake() => PixelUI.Load();
 
         public void SetLevel(int value)
         {

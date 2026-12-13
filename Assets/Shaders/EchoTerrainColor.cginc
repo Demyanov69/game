@@ -17,6 +17,9 @@ half3 GroundCrest(float4 tc)
 
 fixed3 EchoTerrainColor(fixed3 albedo, float2 terrainUV)
 {
+    // Keep the painted trail readable while muting small colour variations.
+    half value = dot(albedo,half3(.26,.59,.15));
+    albedo = lerp(albedo,value*half3(1.05,1,.88),.32);
     half night = smoothstep(.04, .96, saturate(_EchoWorldBlend));
     [branch] if (night > 0)
     {

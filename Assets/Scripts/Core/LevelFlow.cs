@@ -144,7 +144,7 @@ namespace EchoIslands
         void AdvancePassage()
         {
             bool portal = passage == Passage.Portal;
-            float seconds = portal ? (revealing ? .64f : .57f) : (revealing ? .47f : .34f);
+            float seconds = portal ? (revealing ? .64f : .57f) : (revealing ? .47f : .43f);
             // Do not skip the reveal on the frame spent building the dungeon.
             progress = Mathf.Min(1f,progress+Mathf.Min(.055f,Time.unscaledDeltaTime)/seconds);
             if (veil != null) veil.Show(portal,revealing,progress);

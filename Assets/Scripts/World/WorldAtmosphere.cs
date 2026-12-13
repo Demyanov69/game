@@ -5,15 +5,15 @@ namespace EchoIslands
     [DefaultExecutionOrder(-50)]
     public class WorldAtmosphere : MonoBehaviour
     {
-        [Header("Light world - soft pastel")]
-        public Color lightFog = new Color(0.88f, 0.79f, 0.70f, 1f);
-        public Color lightAmbientSky = new Color(0.84f, 0.82f, 0.96f, 1f);
-        public Color lightAmbientEquator = new Color(1.00f, 0.88f, 0.90f, 1f);
-        public Color lightAmbientGround = new Color(0.30f, 0.24f, 0.31f, 1f);
-        public Color lightDirectional = new Color(1.00f, 0.91f, 0.78f, 1f);
-        public float lightAmbientIntensity = 0.70f;
-        public float lightDirectionalIntensity = 0.72f;
-        public float lightFogDensity = 0.0032f;
+        [Header("Garden")]
+        public Color lightFog = new Color(.73f,.65f,.53f);
+        public Color lightAmbientSky = new Color(.78f,.73f,.64f);
+        public Color lightAmbientEquator = new Color(.66f,.59f,.48f);
+        public Color lightAmbientGround = new Color(.33f,.27f,.24f);
+        public Color lightDirectional = new Color(1f,.91f,.78f);
+        public float lightAmbientIntensity = .70f;
+        public float lightDirectionalIntensity = .72f;
+        public float lightFogDensity = .021f;
 
         [Header("Dark world - infected black / turquoise")]
         public Color darkFog = new Color(0.025f, 0.039f, 0.067f, 1f);
@@ -23,7 +23,7 @@ namespace EchoIslands
         public Color darkDirectional = new Color(0.38f, 0.61f, 0.78f, 1f);
         public float darkAmbientIntensity = 0.72f;
         public float darkDirectionalIntensity = 0.78f;
-        public float darkFogDensity = 0.0053f;
+        public float darkFogDensity = .028f;
 
         Camera view;
         CameraClearFlags forestClear;
@@ -89,13 +89,27 @@ namespace EchoIslands
             Apply(blend,dungeon);
         }
 
+        internal void Photograph(Camera lens)
+        {
+            try
+            {
+                Apply(lastBlend,true);
+                lens.backgroundColor = RenderSettings.fogColor;
+                lens.Render();
+            }
+            finally
+            {
+                Apply(lastBlend,wasInDungeon);
+            }
+        }
+
         void RefreshLights()
         {
             var all = FindObjectsByType<Light>(FindObjectsSortMode.None);
             var list = new System.Collections.Generic.List<Light>();
             for (int i = 0; i < all.Length; i++)
             {
-                if (all[i] == null || all[i].type != LightType.Directional || !all[i].gameObject.activeInHierarchy)
+                if (all[i] == null || all[i].type != LightType.Directional || !all[i].isActiveAndEnabled)
                     continue;
                 list.Add(all[i]);
             }
@@ -106,8 +120,8 @@ namespace EchoIslands
         {
             float blend = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(rawBlend));
             RenderSettings.fog = true;
-            RenderSettings.fogMode = dungeon ? FogMode.ExponentialSquared : originalFogMode;
-            RenderSettings.ambientMode = dungeon ? UnityEngine.Rendering.AmbientMode.Trilight : originalAmbientMode;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.fogColor = Color.Lerp(dungeon?new Color(.24f,.155f,.087f):lightFog,darkFog,blend);
             // Long vaults extend beyond the short dungeon far plane.
             // Make the end of the fog continuous instead of exposing the sky.
@@ -121,7 +135,7 @@ namespace EchoIslands
             RenderSettings.ambientEquatorColor = Color.Lerp(dungeon?new Color(.51f,.37f,.25f):lightAmbientEquator,darkAmbientEquator,blend);
             RenderSettings.ambientGroundColor = Color.Lerp(dungeon?new Color(.29f,.17f,.10f):lightAmbientGround,darkAmbientGround,blend);
             RenderSettings.ambientIntensity = Mathf.Lerp(lightAmbientIntensity, darkAmbientIntensity, blend);
-            RenderSettings.reflectionIntensity = Mathf.Lerp(0.75f, 0.45f, blend);
+            RenderSettings.reflectionIntensity = dungeon ? Mathf.Lerp(.75f,.45f,blend) : Mathf.Lerp(.23f,.12f,blend);
 
             if (directionalLights != null)
             {
@@ -130,14 +144,14 @@ namespace EchoIslands
                     var light = directionalLights[i];
                     if (light == null) continue;
                     light.color = Color.Lerp(lightDirectional, darkDirectional, blend);
-                    light.intensity = Mathf.Lerp(lightDirectionalIntensity, darkDirectionalIntensity, blend);
+                    light.intensity = Mathf.Lerp(dungeon ? lightDirectionalIntensity : .86f, darkDirectionalIntensity, blend);
                 }
             }
 
             if (hasSkybox && skyboxInstance != null)
             {
                 Color skyTint = Color.Lerp(
-                    new Color(0.94f, 0.90f, 0.96f, 1f),
+                    new Color(.72f,.66f,.57f,1f),
                     new Color(0.012f, 0.019f, 0.037f, 1f),
                     blend);
                 if (skyboxInstance.HasProperty("_Tint")) skyboxInstance.SetColor("_Tint", skyTint);

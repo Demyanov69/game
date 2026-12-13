@@ -339,7 +339,7 @@ namespace EchoIslands
             new(Course.Gravity,"Переправа через шахту",90),
             new(Course.Gravity,"Четыре грани",-90),
             new(Course.Gravity,"Осыпавшийся потолок",-90),
-            new(Course.Gravity,"Паром хранителей",90)
+            new(Course.Gravity,"Подъём хранителей",90)
         };
 
         static readonly Room[] Countdown = {
@@ -367,6 +367,64 @@ namespace EchoIslands
             return root;
         }
 
+        static Transform BuildHall(Transform root,Vector3 entry,int heading,Room plan,int index,
+            bool timed,out float length)
+        {
+            bool gravityRoom = plan.course == Course.Gravity;
+            length = gravityRoom ? 59f : 53f;
+            float height = gravityRoom ? 10.9f : 7.4f + index % 3 * .7f;
+            var room = Empty(root, plan.title, entry);
+            room.localRotation = Quaternion.Euler(0f, heading, 0f);
+            Shell(room, length, height, gravityRoom, index, plan.course == Course.Collapse);
+            FurnishLanding(room, plan.course, length, index);
+            Walkable(room, "Входная площадка", 0f, 7.1f);
+            Walkable(room, "Площадка у выхода", gravityRoom ? 52f : 45.3f, length);
+            Wall(room,Vector3.back,0f,height,index != 0);
+            if (timed && index == 0) PlaceClock(room);
+            SavePad(room, new Vector3(0f, 0f, 2.1f), index + 1);
+
+            BuildRoute(room, timed ? Sprint[index] : gravityRoom ? TempleRoutes[index] : TrialRoutes[index], timed, height);
+            return room;
+        }
+
+        // Capture the same room that the player reaches in chapter two. Only
+        // this hall is built. No player, save data or running campaign is involved.
+        internal static void PhotographHall(RenderTexture photo)
+        {
+            Materials();
+            var set = new GameObject("Хрустальный лёд");
+            set.SetActive(false);
+            set.transform.position = Origins[2]+Vector3.left*1024f;
+            var previous = RenderTexture.active;
+            try
+            {
+                const int index = 4;
+                var room = BuildHall(set.transform,Vector3.zero,0,Trials[index],index,false,out _);
+                set.AddComponent<WorldSurfaceSkins>();
+                var eye = Empty(room,"Камера меню",new Vector3(-3.28f,2.38f,6.32f));
+                eye.localRotation = Quaternion.Euler(12f,12f,0f);
+                var lens = eye.gameObject.AddComponent<Camera>();
+                lens.enabled = false;
+                lens.clearFlags = CameraClearFlags.SolidColor;
+                lens.fieldOfView = 58f;
+                lens.nearClipPlane = .08f;
+                lens.farClipPlane = 35f;
+                lens.allowHDR = lens.allowMSAA = lens.useOcclusionCulling = false;
+                lens.targetTexture = photo;
+                lens.aspect = (float)photo.width/photo.height;
+                set.SetActive(true);
+                var lighting = WorldState.Instance.GetComponent<WorldAtmosphere>();
+                lighting.Photograph(lens);
+                lens.targetTexture = null;
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                set.SetActive(false);
+                Object.Destroy(set);
+            }
+        }
+
         static void BuildCourse(Transform root, DungeonVisibility visibility, int level, out Transform spawn)
         {
             bool timed = level == 5;
@@ -377,20 +435,7 @@ namespace EchoIslands
             for (int index = 0; index < rooms.Length; index++)
             {
                 Room plan = rooms[index];
-                bool gravityRoom = plan.course == Course.Gravity;
-                float length = gravityRoom ? 59f : 53f;
-                float height = gravityRoom ? 10.9f : 7.4f + index % 3 * .7f;
-                var room = Empty(root, plan.title, entry);
-                room.localRotation = Quaternion.Euler(0f, heading, 0f);
-                Shell(room, length, height, gravityRoom, index, plan.course == Course.Collapse);
-                FurnishLanding(room, plan.course, length, index);
-                Walkable(room, "Входная площадка", 0f, 7.1f);
-                Walkable(room, "Площадка у выхода", gravityRoom ? 52f : 45.3f, length);
-                Wall(room,Vector3.back,0f,height,index != 0);
-                if (timed && index == 0) PlaceClock(room);
-                SavePad(room, new Vector3(0f, 0f, 2.1f), index + 1);
-
-                BuildRoute(room, timed ? Sprint[index] : gravityRoom ? TempleRoutes[index] : TrialRoutes[index], timed, height);
+                var room = BuildHall(root,entry,heading,plan,index,timed,out float length);
                 visibility.Add(room, Vector3.forward * (length*.5f), new Vector3(Width, 0f, length));
 
                 Vector3 direction = room.localRotation * Vector3.forward;
