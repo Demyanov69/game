@@ -1,57 +1,94 @@
+using System.Collections;
 using UnityEngine;
 
 namespace EchoIslands
 {
-    // One foot test in the local gravity frame, so a jump passing above a
-    // fragile tile never consumes it. The phase owns both render and collision.
+    // A real landing starts the countdown. Normal stones and false panes
+    // regenerate. A trapdoor stays open over its permanent lower landing.
     [RequireComponent(typeof(DungeonPhase))]
-    public sealed class FragileStep : MonoBehaviour
+    public sealed class FragileStep : LandingPad
     {
+        public bool glass;
+        public PathReveal trapdoor;
+        public Mesh fragments;
+        public Material shardMaterial;
         static readonly int Deadline = Shader.PropertyToID("_BreakAt");
+        static readonly int Flight = Shader.PropertyToID("_Scatter");
         MaterialPropertyBlock paint;
         DungeonPhase phase;
-        Renderer skin;
-        Collider deck;
-        float breakAt;
+        Renderer skin, shards;
+        const float GlassDelay = .16f;
+        bool started;
 
         void Awake()
         {
             phase = GetComponent<DungeonPhase>();
             skin = GetComponent<Renderer>();
-            deck = GetComponent<Collider>();
             paint = new MaterialPropertyBlock();
-            skin.GetPropertyBlock(paint);
             SetDeadline(0f);
         }
 
         void SetDeadline(float value)
         {
-            breakAt = value;
+            skin.GetPropertyBlock(paint);
             paint.SetFloat(Deadline,value);
             skin.SetPropertyBlock(paint);
         }
 
-        void Update()
+        public override void Land(FirstPersonController runner)
         {
-            if (Time.timeScale <= 0f) return;
-            if (breakAt > 0f)
+            if (started) return;
+            started = true;
+            if (glass) runner.LoseFooting(GlassDelay + .21f);
+            if (trapdoor != null) LevelFlow.Instance.Notify("Останьтесь на люке. Внизу есть опора.",2f);
+            StartCoroutine(Crumble());
+        }
+
+        IEnumerator Crumble()
+        {
+            float delay = glass ? GlassDelay : 1.12f;
+            SetDeadline(Time.time+delay);
+            yield return new WaitForSeconds(delay);
+            phase.SetBroken(true);
+            if (trapdoor != null) trapdoor.Open();
+            if (glass || trapdoor != null)
             {
-                if (Time.time >= breakAt+1.85f)
+                if (shards == null)
                 {
-                    phase.SetBroken(false);
-                    SetDeadline(0f);
+                    var pieces = new GameObject("Осколки");
+                    pieces.transform.SetParent(transform,false);
+                    pieces.AddComponent<MeshFilter>().sharedMesh = fragments;
+                    shards = pieces.AddComponent<MeshRenderer>();
+                    shards.sharedMaterial = shardMaterial;
+                    shards.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
-                else if (Time.time >= breakAt && deck.enabled) phase.SetBroken(true);
-                return;
+                shards.enabled = true;
+                paint.Clear();
+                for (float t=0f; t<.48f; t+=Time.deltaTime)
+                {
+                    paint.SetFloat(Flight,t/.48f);
+                    shards.SetPropertyBlock(paint);
+                    yield return null;
+                }
+                shards.enabled = false;
             }
-            if (!deck.enabled) return;
-            var flow = LevelFlow.Instance;
-            if (flow == null || flow.player == null || flow.Controller == null || flow.Controller.IsTurningGravity) return;
-            Vector3 foot = flow.player.position;
-            if ((foot-transform.position).sqrMagnitude > 4f) return;
-            var up = flow.player.up;
-            if (Physics.Raycast(foot+up*.13f,-up,out var hit,.19f,~0,QueryTriggerInteraction.Ignore) && hit.collider==deck)
-                SetDeadline(Time.time+1.12f);
+            if (trapdoor != null) yield break;
+            yield return new WaitForSeconds(1.85f);
+            Restore();
+        }
+
+        void Restore()
+        {
+            started = false;
+            phase.SetBroken(false);
+            SetDeadline(0f);
+        }
+
+        void OnDisable()
+        {
+            if (shards != null) shards.enabled = false;
+            if (started && phase != null && skin != null && (trapdoor == null || !trapdoor.IsOpen))
+                Restore();
         }
     }
 }

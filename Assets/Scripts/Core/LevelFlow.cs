@@ -100,6 +100,11 @@ namespace EchoIslands
             if (target != null) MovePlayer(target.position,target.rotation);
         }
 
+        public void Notify(string message, float seconds = 2.4f)
+        {
+            if (hud != null) hud.Notify(message,seconds);
+        }
+
         public void Respawn()
         {
             if (!HasBegun || finished || Time.time - lastDeath < .25f) return;

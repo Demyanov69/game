@@ -49,8 +49,9 @@ namespace EchoIslands
         {
             if (visuals == null) return;
             bool dark = presence == WorldPresence.Dark;
-            float amount = dark ? blend : 1f - blend;
-            bool solid = dark == (blend >= .5f);
+            bool shared = presence == WorldPresence.Both;
+            float amount = shared ? 1f : dark ? blend : 1f - blend;
+            bool solid = shared || dark == (blend >= .5f);
             bool show = amount > 0f && !broken;
             solid &= !broken;
             if (gate)

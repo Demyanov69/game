@@ -9,6 +9,7 @@ Shader "Echo/Runestone"
         _BreakAt ("Crumble deadline", Float) = -1
         _Rotor ("Marked rotor radius", Float) = 0
         _Wood ("Oak", Float) = 0
+        _Device ("1 shield, 2 ferry, 3 hatch", Float) = 0
     }
 
     SubShader
@@ -26,7 +27,7 @@ Shader "Echo/Runestone"
             #include "EchoShift.cginc"
             sampler2D _MainTex;
             float4 _NextStep; // slope, safe offset, next phase, launch boost
-            float _Presence, _Ice, _Wood, _Rotor, _BreakAt;
+            float _Presence, _Ice, _Wood, _Rotor, _BreakAt, _Device;
             struct Varyings
             {
                 float4 pos : SV_POSITION;
@@ -101,7 +102,7 @@ Shader "Echo/Runestone"
                 half band = inside(abs(rim-.094)-.024,edgeAA);
                 half trim = inside(rim-.147,edgeAA);
                 half bevel = inside(rim-.034,edgeAA);
-                half symbol = sigil(p,aa);
+                half symbol = sigil(p,aa) * (1-step(.5,_Device)*step(_Device,1.5));
                 half disk = inside(length(p)-1,aa);
                 half running = inside(abs(i.local.y-.19)-.095,.019);
                 half3 body = color * (.44 + .34*i.local.y);
@@ -126,6 +127,39 @@ Shader "Echo/Runestone"
                     top = lerp(top,lerp(half3(.13,.065,.09), half3(1,.19,.015),warning),
                         fracture*(1-symbol));
                     body += warning*half3(.68,.075,.015);
+                }
+                [branch] if (_Device > .5)
+                {
+                    if (_Device < 1.5)
+                    {
+                        // An enamel escutcheon with a central silver cross.
+                        float2 h = p - float2(0,-.055);
+                        float crest = max(h.y-.57, max(abs(h.x)-.57,
+                            max(abs(h.x)*.63-h.y-.81,abs(h.x)*1.95-h.y-1.09)));
+                        half border = inside(abs(crest)-.049,aa);
+                        half crossMark = inside(max(min(abs(h.x),abs(h.y))-.063,
+                            max(abs(h.x),abs(h.y))-.295),aa);
+                        half3 jade = half3(.32,1,.48)*(.91+.09*sin(_Time.y*4.2));
+                        top = lerp(top,half3(.02,.23,.13),inside(crest-.075,aa));
+                        top = lerp(top,jade,border);
+                        top = lerp(top,half3(.92,1,.84),crossMark);
+                        body = lerp(body,jade,running);
+                    }
+                    else if (_Device < 2.5)
+                    {
+                        // Two traveling brass rails distinguish a long shuttle from a lift.
+                        float2 rail = float2(abs(q.x)-i.size.x*.344,q.y);
+                        float dash = abs(frac((rail.y + abs(rail.x)*.82)*2.1-_Time.y*1.08)-.5);
+                        half arrows = inside(max(abs(rail.x)-.20,max(abs(rail.y)-.79,dash-.121)),.016);
+                        top = lerp(top,half3(1,.67,.21),arrows);
+                    }
+                    else
+                    {
+                        // Inward amber chevrons mark the deliberate drop.
+                        float2 h = abs(p);
+                        half arrows = inside(max(abs(h.x-.905)-.21,abs(h.y-.38+abs(h.x-.905))-.076),aa);
+                        top = lerp(top,half3(1,.57,.035),arrows);
+                    }
                 }
                 [branch] if (_NextStep.z > .5)
                 {

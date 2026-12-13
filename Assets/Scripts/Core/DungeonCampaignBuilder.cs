@@ -159,7 +159,7 @@ namespace EchoIslands
             lightRoot.gameObject.AddComponent<DungeonSconce>().Configure(l, tint, strength);
         }
 
-        static void Hazard(GameObject go)
+        static DungeonHazard Hazard(GameObject go)
         {
             var collider = go.GetComponent<Collider>();
             if (collider != null) collider.isTrigger = true;
@@ -167,7 +167,7 @@ namespace EchoIslands
             var rb = go.AddComponent<Rigidbody>();
             rb.isKinematic = true;
             rb.useGravity = false;
-            go.AddComponent<DungeonHazard>();
+            return go.AddComponent<DungeonHazard>();
         }
 
         // Actual pointed spikes rather than featureless lethal boxes. Collision is a
@@ -216,7 +216,7 @@ namespace EchoIslands
             var rigid = pivot.gameObject.AddComponent<Rigidbody>();
             rigid.isKinematic = true;
             rigid.useGravity = false;
-            pivot.gameObject.AddComponent<DungeonHazard>();
+            pivot.gameObject.AddComponent<DungeonHazard>().blockable = true;
             var body = Empty(pivot, "Triangular iron spike mesh", Vector3.zero);
             body.localScale = new Vector3(.82f, height, .82f);
             var meshFilter = body.gameObject.AddComponent<MeshFilter>();
@@ -325,9 +325,9 @@ namespace EchoIslands
         static readonly Room[] Trials = {
             new(Course.Banks,"Янтарная лестница",90),
             new(Course.Lifts,"Шахта противовесов",-90),
-            new(Course.Beams,"Канаты дозорных",-90),
+            new(Course.Beams,"Замок дозорных",-90),
             new(Course.Blades,"Зал маятников",90),
-            new(Course.Frost,"Ледяной спуск",90),
+            new(Course.Frost,"Хрустальный лёд",90),
             new(Course.Forge,"Зубцы горна",-90),
             new(Course.Branch,"Две дороги",-90),
             new(Course.Collapse,"Обвальный архив",90)
@@ -335,11 +335,11 @@ namespace EchoIslands
 
         static readonly Room[] Temple = {
             new(Course.Gravity,"Ступени левой стены",90),
-            new(Course.Gravity,"Подвесные мостки",-90),
+            new(Course.Gravity,"Стеклянный потолок",-90),
             new(Course.Gravity,"Переправа через шахту",90),
-            new(Course.Gravity,"Четыре грани",-90),
+            new(Course.Gravity,"Шифр четырёх граней",-90),
             new(Course.Gravity,"Осыпавшийся потолок",-90),
-            new(Course.Gravity,"Печати хранителей",90)
+            new(Course.Gravity,"Паром хранителей",90)
         };
 
         static readonly Room[] Countdown = {
@@ -389,7 +389,8 @@ namespace EchoIslands
                 Wall(room,Vector3.back,0f,height,index != 0);
                 if (timed && index == 0) PlaceClock(room);
                 string hint = $"Зал {index+1} из {rooms.Length}  ·  {plan.title}";
-                if (index == 0 && level == 2) hint += "\nУдерживайте пробел и смените мир в прыжке.";
+                string tip = RoomTip(level, index);
+                if (tip != null) hint += "\n" + tip;
                 SavePad(room, new Vector3(0f, 0f, 2.1f), index + 1, hint: hint);
 
                 BuildRoute(room, timed ? Sprint[index] : gravityRoom ? TempleRoutes[index] : TrialRoutes[index], timed, height);

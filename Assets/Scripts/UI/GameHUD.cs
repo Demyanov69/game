@@ -15,6 +15,7 @@ namespace EchoIslands
 
         static readonly Color Warm = new(.99f,.76f,.46f);
         static readonly Color Cold = new(.39f,.95f,.86f);
+        static readonly Color Jade = new(.49f,1f,.58f);
         static readonly Color Ink = new(.022f,.035f,.047f,.90f);
 
         public void SetLevel(int value)
@@ -84,6 +85,7 @@ namespace EchoIslands
 
             if (tools != null && tools.Aim(out var hit))
             {
+                if (hit.collider.TryGetComponent<RuneButton>(out var key)) return key.Hint;
                 var clock = hit.collider.GetComponentInParent<VaultClock>();
                 if (clock != null && !LevelFlow.Instance.ClockRunning) return "E или ЛКМ — запустить часы";
                 var pickup = hit.collider.GetComponentInParent<ToolPickup>();
@@ -151,6 +153,16 @@ namespace EchoIslands
             Color accent = dark ? Cold : Warm;
             if (level == 5) DrawClock(sw,accent);
 
+            var runner = LevelFlow.Instance != null ? LevelFlow.Instance.Controller : null;
+            float protection = runner != null ? runner.ShieldRemaining : 0f;
+            if (protection > 0f)
+            {
+                float y = level == 5 && sw < 510f ? 78f : 16f;
+                Panel(new Rect(16f,y,154f,38f),Jade);
+                GUI.Label(new Rect(16f,y,154f,29f),"ЩИТ   ·   1 УДАР",small);
+                Fill(new Rect(24f,y+28f,138f * protection / FirstPersonController.ShieldDuration,4f),Jade);
+            }
+
             Fill(new Rect(sw*.5f-2f,sh*.5f-2f,4f,4f),new Color(0f,0f,0f,.85f));
             Fill(new Rect(sw*.5f-1f,sh*.5f-1f,2f,2f),accent);
             if (!string.IsNullOrEmpty(focus))
@@ -164,7 +176,8 @@ namespace EchoIslands
             if (Time.unscaledTime < noticeUntil && !string.IsNullOrEmpty(notice))
             {
                 float width = Mathf.Min(sw-36f,450f);
-                var p = new Rect((sw-width)*.5f,sh-97f,width,49f);
+                float height = sw < 480f && notice.Contains("\n") ? 76f : 54f;
+                var p = new Rect((sw-width)*.5f,sh-45f-height,width,height);
                 Panel(p,accent);
                 GUI.Label(new Rect(p.x+8f,p.y,p.width-16f,p.height),notice,centered);
             }
