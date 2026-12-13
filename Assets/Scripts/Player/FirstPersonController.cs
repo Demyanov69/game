@@ -18,6 +18,9 @@ namespace EchoIslands
         CharacterController cc;
         float pitch,verticalSpeed,slipUntil;
         float coyoteTimer;
+        Collider lastSurface;
+        bool charged, boosted;
+        public bool OnSpring => charged && coyoteTimer > 0f;
         float jumpBufferTimer;
         const float CoyoteSeconds = .10f;
         const float JumpBufferSeconds = .12f;
@@ -108,19 +111,39 @@ namespace EchoIslands
             pitch=Mathf.Clamp(pitch-Input.GetAxis("Mouse Y")*sens,-85f,85f);
             if(cameraPivot!=null)cameraPivot.localRotation=Quaternion.Euler(pitch,0f,0f);
             Vector3 up=transform.up;
+            RaycastHit support = default;
             bool grounded = verticalSpeed <= 0f && ((!wall && cc.isGrounded) ||
-                (CastBody(-up, Skin + .09f, out var support) && Vector3.Dot(support.normal, up) > .64f));
-            if (grounded) { coyoteTimer = CoyoteSeconds; if (verticalSpeed < 0f) verticalSpeed = -2f; }
+                (CastBody(-up,Skin+.09f,out support) && Vector3.Dot(support.normal,up) > .64f));
+            if (grounded)
+            {
+                coyoteTimer = CoyoteSeconds;
+                if (verticalSpeed < 0f) verticalSpeed = -2f;
+                boosted = false;
+                // CharacterController can sit slightly inside the slab. Probe
+                // from above its skin and keep the last charge through coyote time.
+                if (dungeonMovement)
+                {
+                    if (support.collider == null)
+                        Physics.Raycast(transform.position+up*.22f,-up,out support,.36f,~0,QueryTriggerInteraction.Ignore);
+                    if (support.collider != null && support.collider != lastSurface)
+                    {
+                        lastSurface = support.collider;
+                        charged = lastSurface.TryGetComponent<SpringPad>(out _);
+                    }
+                }
+            }
             else coyoteTimer -= Time.deltaTime;
             if (Input.GetKeyDown(KeyCode.Space)) jumpBufferTimer = JumpBufferSeconds;
             else jumpBufferTimer -= Time.deltaTime;
             if (jumpBufferTimer > 0f && coyoteTimer > 0f)
             {
+                boosted = OnSpring;
+                if (boosted) jump = SpringPad.JumpHeight;
                 verticalSpeed = Mathf.Sqrt(jump * -2f * accelerationDown);
                 jumpBufferTimer = 0f;
                 coyoteTimer = 0f;
             }
-            if (Input.GetKeyUp(KeyCode.Space) && verticalSpeed > 0f) verticalSpeed *= .58f;
+            if (!boosted && Input.GetKeyUp(KeyCode.Space) && verticalSpeed > 0f) verticalSpeed *= .58f;
             verticalSpeed += accelerationDown * Time.deltaTime;
             Vector3 wish=transform.right*Input.GetAxisRaw("Horizontal")+
                          transform.forward*Input.GetAxisRaw("Vertical");
@@ -130,7 +153,14 @@ namespace EchoIslands
             momentum=Vector3.Lerp(momentum,wish * speed * (slippery ? .88f : 1f),1f-Mathf.Exp(-acceleration*Time.deltaTime));
             // Preserve precise air steering but avoid acceleration past the course's measured gap size.
             Vector3 displacement = (momentum + up * verticalSpeed) * Time.deltaTime;
-            if (wall) MoveOnFace(displacement);
+            if (wall)
+            {
+                MoveOnFace(displacement);
+                // The stone shell is solid. Missing a suspended landing should
+                // never leave the player running behind the course on that shell.
+                if (Vector3.Dot(transform.position-turnEnd, up) < -.56f && LevelFlow.Instance != null)
+                    LevelFlow.Instance.Respawn();
+            }
             else cc.Move(displacement);
         }
 
@@ -160,6 +190,8 @@ namespace EchoIslands
             verticalSpeed = 0f;
             momentum = Vector3.zero;
             slipUntil = 0f;
+            lastSurface = null;
+            charged = boosted = false;
             coyoteTimer = jumpBufferTimer = 0f;
         }
 
@@ -189,6 +221,8 @@ namespace EchoIslands
             verticalSpeed=0f;
             momentum=Vector3.zero;
             slipUntil=0f;
+            lastSurface = null;
+            charged = boosted = false;
             coyoteTimer=0f;
             jumpBufferTimer=0f;
         }

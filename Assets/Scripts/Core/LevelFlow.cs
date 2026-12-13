@@ -11,7 +11,23 @@ namespace EchoIslands
         public Transform[] spawns;
         public int current = 1;
 
-        public const float FinalTime = 390f;
+        public const float FinalTime = 240f;
+        public const float BeatLength = 6f;
+        public bool ClockRunning { get; private set; }
+        public float BeatRemaining => BeatLength - (FinalTime-Level5Remaining)%BeatLength;
+        WorldKind BeatWorld => Mathf.FloorToInt((FinalTime-Level5Remaining)/BeatLength)%2==0
+            ? WorldKind.Dark : WorldKind.Light;
+        VaultClock vaultClock;
+
+        public void StartClock(VaultClock source)
+        {
+            if (current != 5 || ClockRunning || finished || source == null || source != vaultClock) return;
+            ClockRunning = true;
+            vaultClock.Unlock();
+            WorldState.Instance.SetWorld(BeatWorld);
+            SaveCurrent();
+            if (hud != null) hud.Notify("Мир меняется каждые 6 секунд. Ждите на плитах с ромбом.",4.2f);
+        }
         public FirstPersonController Controller { get; private set; }
         public bool HasBegun { get; private set; }
         public float Level5Remaining { get; private set; } = FinalTime;
@@ -58,9 +74,14 @@ namespace EchoIslands
         {
             if (!HasBegun || finished || Time.timeScale <= 0f) return;
             if (current > 1 && player != null && player.position.y < -18f) Respawn();
-            if (current != 5) return;
+            if (current != 5 || !ClockRunning) return;
             Level5Remaining = Mathf.Max(0f,Level5Remaining-Time.deltaTime);
-            if (Level5Remaining > 0f) return;
+            if (Level5Remaining > 0f)
+            {
+                var state = WorldState.Instance;
+                if (state != null && state.Target != BeatWorld) state.SetWorld(BeatWorld);
+                return;
+            }
             Begin(5);
             if (hud != null) hud.Notify("Время вышло. Хронометр возвращает вас к началу.",4.5f);
         }
@@ -86,8 +107,7 @@ namespace EchoIslands
             if (!HasBegun || finished || Time.time - lastDeath < .25f) return;
             lastDeath = Time.time;
             MovePlayer(checkpoint != null ? checkpoint.checkpoint : spawns[current-1]);
-            if (tools != null) tools.CancelClock();
-            if (WorldState.Instance != null) WorldState.Instance.SnapTo(WorldKind.Light);
+            if (WorldState.Instance != null) WorldState.Instance.SnapTo(ClockRunning ? BeatWorld : WorldKind.Light);
             if (hud != null) hud.Notify("Возрождение у контрольной точки",2.2f);
         }
 
@@ -106,7 +126,7 @@ namespace EchoIslands
             Transform anchor = checkpoint != null ? checkpoint.checkpoint : spawns[current-1];
             bool carriedOrb = levelOrb != null && levelOrb.carried;
             GameProgress.Save(current,anchor != null ? anchor.position : player.position,
-                tools != null && tools.staff,tools != null && tools.clock,
+                tools != null && tools.staff,ClockRunning,
                 current != 5 && WorldState.Instance != null ? WorldState.Instance.Target : WorldKind.Light,
                 carriedOrb || (levelPortal != null && levelPortal.IsAbsorbing),Level5Remaining,checkpoint != null ? checkpoint.id : 0,
                 levelPortal != null && levelPortal.HasOrb,levelPortal != null && levelPortal.HasStaff);
@@ -136,12 +156,15 @@ namespace EchoIslands
             checkpoint = null;
             lastDeath = -10f;
             Level5Remaining = FinalTime;
+            ClockRunning = false;
+            vaultClock = null;
 
             if (tools != null) tools.ClearTools();
             var world = WorldState.Instance;
             if (world != null)
             {
                 world.debugToggleEnabled = false;
+                world.transitionDuration = current == 1 ? .9f : current == 4 ? .63f : .52f;
                 world.SnapTo(WorldKind.Light);
             }
 
@@ -161,7 +184,7 @@ namespace EchoIslands
             MovePlayer(spawns[current-1]);
 
             if (tools != null && current >= 2 && current <= 4) tools.Give(ToolKind.Staff);
-            if (tools != null && current == 5) tools.clockDuration = 7.5f;
+            if (current == 5) vaultClock = root.GetComponentInChildren<VaultClock>(true);
 
             if (hud == null) hud = FindAnyObjectByType<GameHUD>();
             if (hud != null) hud.SetLevel(current);
@@ -199,13 +222,18 @@ namespace EchoIslands
             if (tools != null)
             {
                 if (current != 5 && GameProgress.SavedStaff && !tools.staff) tools.Give(ToolKind.Staff);
-                if (current == 5 && GameProgress.SavedClock) tools.Give(ToolKind.Clock);
+                if (current == 4 && GameProgress.SavedDepositedStaff) tools.RemoveStaff();
                 foreach (var pickup in root.GetComponentsInChildren<ToolPickup>(true))
-                    if (pickup.kind == ToolKind.Staff && tools.staff || pickup.kind == ToolKind.Clock && tools.clock)
+                    if (pickup.kind == ToolKind.Staff && tools.staff)
                         pickup.gameObject.SetActive(false);
             }
 
-            if (current == 5) Level5Remaining = Mathf.Clamp(GameProgress.SavedLevel5Time,1f,FinalTime);
+            if (current == 5 && GameProgress.SavedClockRunning && vaultClock != null)
+            {
+                Level5Remaining = Mathf.Clamp(GameProgress.SavedLevel5Time,.01f,FinalTime);
+                ClockRunning = true;
+                vaultClock.Unlock();
+            }
             if (levelPortal != null)
                 levelPortal.RestoreRequirements(GameProgress.SavedDepositedOrb,GameProgress.SavedDepositedStaff);
             if (levelOrb != null && GameProgress.SavedDepositedOrb) levelOrb.gameObject.SetActive(false);
@@ -216,12 +244,12 @@ namespace EchoIslands
             }
 
             if (WorldState.Instance != null)
-                WorldState.Instance.SnapTo(current == 5 || GameProgress.SavedDepositedStaff ? WorldKind.Light : GameProgress.SavedWorld);
+                WorldState.Instance.SnapTo(ClockRunning ? BeatWorld : GameProgress.SavedDepositedStaff ? WorldKind.Light : GameProgress.SavedWorld);
         }
 
         public void CompleteLevel(int next, Transform spawnOverride)
         {
-            if (finished) return;
+            if (finished || current == 5 && !ClockRunning) return;
             if (next > 5)
             {
                 finished = true;

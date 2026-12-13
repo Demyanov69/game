@@ -40,6 +40,13 @@ namespace EchoIslands
             placedStaff.transform.localRotation = Quaternion.Euler(4f,20f,-13f);
             placedStaff.transform.localScale = Vector3.one * .72f;
             foreach (var collider in placedStaff.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+            // The prefab pivot is on the shaft, not necessarily at its foot.
+            // Seat the bottom of the actual mesh on the 1.14 m stand.
+            float bottom = float.PositiveInfinity;
+            foreach (var mesh in placedStaff.GetComponentsInChildren<MeshRenderer>())
+                bottom = Mathf.Min(bottom,mesh.bounds.min.y);
+            if (!float.IsInfinity(bottom))
+                placedStaff.transform.position += Vector3.up*(transform.position.y-.14f-bottom);
             StaffSurface.Apply(placedStaff);
         }
     }

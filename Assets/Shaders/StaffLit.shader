@@ -12,6 +12,8 @@ Shader "Echo/StaffLit"
     {
         Tags { "RenderType"="Opaque" "Queue"="Geometry" }
         LOD 200
+        Cull Off
+        ZWrite On
         Pass
         {
             Tags { "LightMode"="ForwardBase" }

@@ -2,6 +2,7 @@ Shader "Echo/WorldSurfaceSkin"
 {
     Properties
     {
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Culling", Float) = 2
         _MainTex ("Original asset albedo atlas", 2D) = "white" {}
         _Color ("Original asset tint", Color) = (1,1,1,1)
         _DarkTex ("Dark-world erosion atlas", 2D) = "gray" {}
@@ -14,6 +15,9 @@ Shader "Echo/WorldSurfaceSkin"
     {
         Tags { "RenderType"="Opaque" "Queue"="Geometry" }
         LOD 220
+        Cull [_Cull]
+        ZWrite On
+        Blend Off
         CGPROGRAM
         #pragma surface surf Lambert noforwardadd nolightmap noshadow
         #pragma target 3.0
@@ -45,7 +49,7 @@ Shader "Echo/WorldSurfaceSkin"
                 fixed3 night = lerp(shadow, wear, saturate(_DarkMix)) * _DarkTint.rgb;
                 o.Albedo = lerp(original, night, world);
             }
-            o.Emission = EchoCrest(IN.worldPos);
+            o.Emission = EchoCrest(IN.worldPos) + o.Albedo * (.055 + world * .16);
             o.Alpha = 1;
         }
         ENDCG

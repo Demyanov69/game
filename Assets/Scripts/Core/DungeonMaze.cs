@@ -14,72 +14,75 @@ namespace EchoIslands
             new(0,1), new(1,0), new(0,-1), new(-1,0)
         };
 
+        // The supplied drawing, north at the top. One character between cell
+        // centres is one boundary. West and east gaps lead to the two vestibules.
+        static readonly string[] Blueprint =
+        {
+            "#######################",
+            "#...#.......#...#.....#",
+            "#.###.###.#####.#.#####",
+            "#.....#.......#.#......",
+            "#####.#.#####.#.#.#####",
+            "#.#...#.....#.#.#.#...#",
+            "#.#.#.###.###.#.#.###.#",
+            "#.#.#...#.#...#.....#.#",
+            "#.###.#.#.#.#######.#.#",
+            "#...#.#.#.#.#.........#",
+            "###.###.###.#.#.###.###",
+            "#.#.....#...#.#.#...#.#",
+            "#.###.###.#.###.#####.#",
+            "#...#.#...#...#.....#.#",
+            "###.#.###.###.###.#.#.#",
+            "#...#...#.#...#.#.#...#",
+            "#.#####.###.###.#.#####",
+            "#.........#.....#.....#",
+            "#####.###.#.#.#######.#",
+            "......#...#.#.#.......#",
+            "#####.#.###.###.#.#####",
+            "#.....#...#.....#.....#",
+            "#######################",
+        };
+
         sealed class MazePlan
         {
             public readonly bool[,,] passages = new bool[MazeSize,MazeSize,4];
-            public readonly bool[,,] shortcut = new bool[MazeSize,MazeSize,4];
             public readonly List<Vector2Int> route = new();
         }
 
         static bool InMaze(Vector2Int cell) => cell.x >= 0 && cell.x < MazeSize && cell.y >= 0 && cell.y < MazeSize;
 
+        static bool OpenEdge(Vector2Int cell, int d)
+        {
+            var step = MazeDirections[d];
+            return Blueprint[2*(MazeSize-1-cell.y)+1-step.y][2*cell.x+1+step.x] == '.';
+        }
+
         static MazePlan PlanMaze()
         {
-            var rng = new System.Random(83);
-            var cells = new Stack<Vector2Int>();
-            var parents = new Vector2Int[MazeSize,MazeSize];
-            var depth = new int[MazeSize,MazeSize];
-            var visited = new bool[MazeSize,MazeSize];
             var plan = new MazePlan();
-            var end = Vector2Int.zero;
-            cells.Push(Vector2Int.zero);
-            visited[0,0] = true;
-            while (cells.Count > 0)
+            var start = new Vector2Int(0,1);
+            var exit = new Vector2Int(10,9);
+            var parents = new Dictionary<Vector2Int,Vector2Int> { [start] = start };
+            var queue = new Queue<Vector2Int>();
+            queue.Enqueue(start);
+            while (queue.Count > 0)
             {
-                var current = cells.Peek();
-                var directions = new List<int>(4);
-                for (int i=0; i<4; i++)
+                var cell = queue.Dequeue();
+                for (int d=0; d<4; d++)
                 {
-                    Vector2Int neighbor = current + MazeDirections[i];
-                    if (InMaze(neighbor) && !visited[neighbor.x,neighbor.y]) directions.Add(i);
+                    var next = cell + MazeDirections[d];
+                    if (!InMaze(next) || !OpenEdge(cell,d)) continue;
+                    plan.passages[cell.x,cell.y,d] = true;
+                    if (parents.ContainsKey(next)) continue;
+                    parents.Add(next,cell);
+                    queue.Enqueue(next);
                 }
-                if (directions.Count == 0)
-                {
-                    cells.Pop();
-                    continue;
-                }
-
-                int direction = directions[rng.Next(directions.Count)];
-                Vector2Int next = current + MazeDirections[direction];
-                plan.passages[current.x,current.y,direction] = true;
-                plan.passages[next.x,next.y,(direction+2)%4] = true;
-                visited[next.x,next.y] = true;
-                parents[next.x,next.y] = current;
-                depth[next.x,next.y] = depth[current.x,current.y] + 1;
-                if (depth[next.x,next.y] > depth[end.x,end.y]) end = next;
-                cells.Push(next);
             }
-            for (var step = end; step != Vector2Int.zero; step = parents[step.x,step.y])
-                plan.route.Add(step);
-            plan.route.Add(Vector2Int.zero);
+            if (parents.Count != MazeSize*MazeSize || !OpenEdge(start,3) || !OpenEdge(exit,1))
+                throw new InvalidOperationException("The maze blueprint is disconnected");
+            for (var p=exit; p!=start; p=parents[p]) plan.route.Add(p);
+            plan.route.Add(start);
             plan.route.Reverse();
-
-            // Short secret loops make the wings navigable without bypassing their world gates.
-            int added = 0;
-            var routeSet = new HashSet<Vector2Int>(plan.route);
-            for (int x=0; x<MazeSize && added<11; x++)
-                for (int z=0; z<MazeSize && added<11; z++)
-                    for (int dir=0; dir<2 && added<11; dir++)
-                    {
-                        Vector2Int cell = new(x,z);
-                        Vector2Int next = cell + MazeDirections[dir];
-                        if (!InMaze(next) || plan.passages[x,z,dir] || routeSet.Contains(cell) ||
-                            routeSet.Contains(next) || Math.Abs(depth[x,z]-depth[next.x,next.y]) > 7) continue;
-                        plan.passages[x,z,dir] = true;
-                        plan.passages[next.x,next.y,(dir+2)%4] = true;
-                        plan.shortcut[x,z,dir] = true;
-                        added++;
-                    }
             return plan;
         }
 
@@ -97,8 +100,9 @@ namespace EchoIslands
             int orbIndex = plan.route.Count * 4 / 5;
             var orbCell = plan.route[orbIndex];
 
-            spawn = Empty(root,"StartSpawn",CellCenter(start) + Vector3.up*.12f);
-            spawn.localRotation = Quaternion.LookRotation(MazeForward(plan.route[1]-start));
+            var entry = Vestibule(root,visibility,CellCenter(start)+Vector3.left*Cell,false);
+            Vestibule(root,visibility,CellCenter(last)+Vector3.right*Cell,true);
+            spawn = Empty(entry,"StartSpawn",new Vector3(0f,.12f,-1.62f));
             LavaBed(root,new Vector3(0f,-1.38f,(MazeSize-1)*Cell*.5f),MazeSize*Cell,MazeSize*Cell);
             Box(root,"Свод лабиринта",new Vector3(0f,MazeHeight+.28f,(MazeSize-1)*Cell*.5f),
                 new Vector3(MazeSize*Cell+.4f,.56f,MazeSize*Cell+.4f),stone);
@@ -122,31 +126,28 @@ namespace EchoIslands
                     {
                         var neighbor = cell + MazeDirections[d];
                         bool exterior = !InMaze(neighbor);
-                        if (!exterior && d > 1) continue;
+                        if (exterior ? OpenEdge(cell,d) : d > 1) continue;
                         Vector3 direction = MazeForward(MazeDirections[d]);
                         var door = Empty(room,"Граница камеры",direction * Cell*.5f);
                         door.localRotation = Quaternion.LookRotation(direction);
                         if (exterior || !plan.passages[x,z,d])
                         {
                             Box(door,"Массивная кладка",Vector3.up * MazeHeight*.5f,
-                                new Vector3(Cell+.10f,MazeHeight,.48f),stone);
-                            if ((x*2+z+d)%5==0)
-                                Alcove(door,new Vector3(0f,0f,-.48f),0f,x+z);
+                                new Vector3(Cell,MazeHeight,.48f),stone);
+                            if (!trap && (x*2+z+d)%5==0)
+                                Alcove(door,new Vector3(0f,0f,-.55f),0f,x+z);
                             continue;
                         }
 
                         bool routeEdge = mainRoute && routePositions.TryGetValue(neighbor,out var nextIndex) &&
                             Math.Abs(nextIndex-routeIndex) == 1;
-                        if (routeEdge && (Math.Min(routeIndex,routePositions[neighbor])+1)%5 != 0)
+                        if (routeEdge)
                         {
                             int order = Math.Min(routeIndex,routePositions[neighbor]);
-                            MazeDoor(door,order%2==0?WorldPresence.Light:WorldPresence.Dark,false);
+                            if (order%2 == 1) MazeDoor(door,order%4==1?WorldPresence.Light:WorldPresence.Dark);
                         }
-                        else if (plan.shortcut[x,z,d] || !routeEdge && (x*13+z*7+d)%4 != 0)
-                        {
-                            MazeDoor(door,(x+3*z+d)%2==0?WorldPresence.Light:WorldPresence.Dark,plan.shortcut[x,z,d]);
-                        }
-                        else MazeDoor(door,WorldPresence.Both,false);
+                        else if ((x*13+z*7+d)%3 == 0)
+                            MazeDoor(door,(x+3*z+d)%2==0?WorldPresence.Light:WorldPresence.Dark);
                     }
 
                     if (mainRoute && routeIndex>0 && routeIndex<plan.route.Count-1 && routeIndex%10==0)
@@ -157,69 +158,86 @@ namespace EchoIslands
 
                     if ((x+z*2)%3 != 1 || mainRoute && routeIndex%5==0)
                     {
-                        var sconce = new Vector3(-3.47f,2.28f,-2.86f);
+                        var sconce = new Vector3(-3.47f,2.28f,-2.88f);
                         Exhibit(room,"Torch_Wall",sconce,new Vector3(.18f,1.01f,.47f));
                         Glow(room,"Масляный факел",sconce + Vector3.up*.43f,new Color(1f,.61f,.33f),2.65f,9.4f);
                     }
 
                     if (degree>=3)
                     {
-                        Exhibit(room,"Banner",new Vector3(3.47f,2.73f,2.96f),new Vector3(.92f,2.13f,.21f),180f);
-                        Exhibit(room,(x+z)%2==0?"Barrel_Closed":"Cauldron_Full",new Vector3(3.21f,.52f,2.34f),
+                        Exhibit(room,"Banner",new Vector3(3.47f,2.73f,3.0f),new Vector3(.92f,2.13f,.21f),180f);
+                        Exhibit(room,(x+z)%2==0?"Barrel_Closed":"Cauldron_Full",new Vector3(3.21f,.52f,2.24f),
                             new Vector3(.97f,1.04f,.97f));
                     }
                     if (!mainRoute && degree==1 && !trap)
                         Exhibit(room,"Skull",new Vector3(1.75f,.22f,1.6f),new Vector3(.54f,.43f,.55f));
                     if (cell==orbCell)
                     {
-                        PlaceOrb(room,new Vector3(-2.05f,1.51f,1.75f));
-                        Exhibit(room,"Chandelier",new Vector3(0f,4.41f,0f),new Vector3(1.75f,1.28f,1.75f));
+                        PlaceOrb(room,new Vector3(-1.28f,1.51f,1.11f));
+                        Exhibit(room,"Chandelier",new Vector3(0f,4.71f,0f),new Vector3(1.75f,1.28f,1.75f));
                         Glow(room,"Вход в крипту сферы",new Vector3(-1.8f,2.55f,1.5f),new Color(.68f,1f,.92f),2.8f,9f);
-                    }
-                    if (cell==last)
-                    {
-                        var altar = Empty(room,"Последний алтарь",Vector3.zero);
-                        altar.localRotation = Quaternion.LookRotation(-MazeForward(MazeDirections[entryDir]));
-                        SavePad(altar,new Vector3(0f,0f,-1.87f),plan.route.Count+1);
-                        PlacePortal(altar,new Vector3(-.78f,0f,2.40f),5,true);
-                        Glow(altar,"Алтарная жаровня",new Vector3(0f,3.5f,1.9f),new Color(1f,.78f,.50f),3.5f,11f);
                     }
                     visibility.Add(room, Vector3.zero, new Vector3(Cell, 0f, Cell));
                 }
             Glow(root,"Вход в лабиринт",CellCenter(start)+Vector3.up*3.3f,new Color(1f,.74f,.46f),3.9f,10.7f);
         }
 
-        static void MazeDoor(Transform door, WorldPresence presence, bool secret)
+        static Transform Vestibule(Transform root, DungeonVisibility visibility, Vector3 pos, bool exit)
+        {
+            var hall = Empty(root,exit?"Зал подношения":"Западный вход",pos);
+            hall.localRotation = Quaternion.LookRotation(Vector3.right);
+            GratedFloor(hall,Cell,Cell,0f);
+            LavaBed(hall,Vector3.down*1.38f,Cell,Cell);
+            Box(hall,"Свод",Vector3.up*(MazeHeight+.28f),new Vector3(Cell,.56f,Cell),stone);
+            foreach (var face in new[] { Vector3.left,Vector3.right,exit ? Vector3.forward : Vector3.back })
+            {
+                var panel = Empty(hall,"Кладка преддверия",face*Cell*.5f);
+                panel.localRotation = Quaternion.LookRotation(face);
+                Box(panel,"Стена",Vector3.up*MazeHeight*.5f,new Vector3(Cell,MazeHeight,.48f),stone);
+            }
+            CryptCorners(hall);
+            if (exit)
+            {
+                SavePad(hall,new Vector3(0,0,-2.16f),MazeSize*MazeSize+1);
+                PlacePortal(hall,new Vector3(-.72f,0f,2.1f),5,true);
+            }
+            else
+                Exhibit(hall,"Banner",new Vector3(0,2.8f,-3.85f),new Vector3(1.34f,2.58f,.24f));
+            Glow(hall,"Свет алтаря",Vector3.up*3.23f,new Color(1f,.72f,.42f),3.1f,9f);
+            visibility.Add(hall,Vector3.zero,new Vector3(Cell,0,Cell));
+            return hall;
+        }
+
+        static void MazeDoor(Transform door, WorldPresence presence)
         {
             const float opening = 3.8f;
             float edge = (Cell-opening)*.5f;
             for (int sign = -1; sign <= 1; sign += 2)
                 Box(door,"Камень вокруг проёма",new Vector3(sign*(opening+edge)*.5f,MazeHeight*.5f,0f),
-                    new Vector3(edge+.07f,MazeHeight,.54f),stone);
-            Box(door,"Низкая перемычка",new Vector3(0f,4.26f,0f),new Vector3(opening+.14f,2.18f,.58f),stone);
-            Exhibit(door,"Dungeon_Custom_Border_Arched",new Vector3(0f,1.53f,-.36f),new Vector3(4.45f,3.75f,.48f));
+                    new Vector3(edge,MazeHeight,.54f),stone);
+            Box(door,"Низкая перемычка",new Vector3(0f,4.26f,0f),new Vector3(opening,2.18f,.58f),stone);
+            Frame(door,Vector3.zero,opening,3.17f,.90f);
 
-            if (presence == WorldPresence.Both) return;
             var phased = Empty(door,"Межмировая решётка",Vector3.zero);
             var collision = phased.gameObject.AddComponent<BoxCollider>();
             collision.center = new Vector3(0f,1.56f,0f);
             collision.size = new Vector3(opening+.13f,3.16f,.38f);
-            var model = Exhibit(phased,secret?"Jail_Wall_broken":"Portcullis_Metal",new Vector3(0f,1.57f,0f),
+            var model = Exhibit(phased,"Portcullis_Metal",new Vector3(0f,1.57f,0f),
                 new Vector3(opening,3.12f,.31f));
             var visuals = model == null ? Array.Empty<Renderer>() : model.GetComponentsInChildren<Renderer>(true);
             phased.gameObject.AddComponent<DungeonPhase>().Configure(presence, collision, visuals, slidingGate: true);
 
             Decoration(door,"Руна закрытого мира",new Vector3(0f,3.41f,0f),
-                new Vector3(.66f,.20f,.86f),presence==WorldPresence.Light?gold:cyan);
+                new Vector3(.66f,.20f,1.06f),presence==WorldPresence.Light?gold:cyan);
         }
 
         static void MazeTrap(Transform room, Vector3 entry)
         {
             var trap = Empty(room,"Осыпавшаяся камера",Vector3.zero);
             trap.localRotation = Quaternion.LookRotation(entry);
-            Box(trap,"Безопасный край",new Vector3(0f,-.30f,2.60f),new Vector3(Cell+.02f,.60f,3.24f),floor);
-            Box(trap,"Плита над ловушкой",new Vector3(0f,-.30f,-2.60f),new Vector3(Cell+.02f,.60f,3.24f),floor);
-            ForgeSpike(trap,new Vector3(-1.65f,0f,-1.20f),.82f);
+            Box(trap,"Безопасный край",new Vector3(0f,-.30f,2.60f),new Vector3(Cell,.60f,3.20f),floor);
+            Box(trap,"Плита над ловушкой",new Vector3(0f,-.30f,-2.60f),new Vector3(Cell,.60f,3.20f),floor);
+            ForgeSpike(trap,new Vector3(-1.65f,0f,-1.49f),.82f);
             Exhibit(trap,"Skull",new Vector3(1.25f,.25f,1.61f),new Vector3(.62f,.50f,.68f));
             Glow(trap,"Красная трещина",new Vector3(0f,-.35f,0f),new Color(1f,.20f,.05f),2.4f,8f);
         }

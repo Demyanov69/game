@@ -4,6 +4,7 @@ Shader "Echo/OrbHeart"
     {
         _Color ("Radiance", Color) = (.14,1,.9,1)
         _Brightness ("Light output", Range(.1,8)) = 2.4
+        _PhaseVisibility ("Phase visibility", Range(0,1)) = 1
         _Shell ("Outer layer", Range(0,1)) = 0
     }
     SubShader
@@ -19,7 +20,7 @@ Shader "Echo/OrbHeart"
             #pragma fragment frag
             #include "UnityCG.cginc"
             fixed4 _Color;
-            float _Brightness, _Shell;
+            float _Brightness, _Shell, _PhaseVisibility;
             struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; };
             struct v2f { float4 pos : SV_POSITION; float3 normal : TEXCOORD0; float3 viewDir : TEXCOORD1; };
             v2f vert(appdata v)
@@ -38,7 +39,7 @@ Shader "Echo/OrbHeart"
                 float pulse = .86 + .14*sin(_Time.y*3.1);
                 float a = lerp(.9,.06+.38*rim,_Shell) * pulse;
                 fixed3 hot = lerp(fixed3(.95,1.0,.99), _Color.rgb, saturate(rim+_Shell*.65));
-                return fixed4(hot * _Brightness * pulse, a);
+                return fixed4(hot * _Brightness * pulse, a * _PhaseVisibility);
             }
             ENDCG
         }

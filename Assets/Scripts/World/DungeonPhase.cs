@@ -11,7 +11,13 @@ namespace EchoIslands
         Collider surface;
         Renderer[] visuals;
         GameObject hazard;
-        bool gate;
+        bool gate, broken;
+
+        public void SetBroken(bool value)
+        {
+            broken = value;
+            Apply(state != null ? state.blend : 0f);
+        }
         Vector3 closedPosition;
         bool? showing;
 
@@ -45,7 +51,8 @@ namespace EchoIslands
             bool dark = presence == WorldPresence.Dark;
             float amount = dark ? blend : 1f - blend;
             bool solid = dark == (blend >= .5f);
-            bool show = amount > 0f;
+            bool show = amount > 0f && !broken;
+            solid &= !broken;
             if (gate)
             {
                 // Raise the model into the lintel. Its collider travels with it.

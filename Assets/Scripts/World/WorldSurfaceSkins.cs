@@ -24,6 +24,7 @@ namespace EchoIslands
         Texture2D stone, forest, ground;
         Shader skinShader;
         Coroutine scanRoutine;
+        bool dungeon;
 
         void OnEnable()
         {
@@ -34,7 +35,8 @@ namespace EchoIslands
         {
             // Level-1 prefabs spawn at runtime; scene-authored renderers have
             // completed Awake/Start by the time this first pass runs.
-            yield return null;
+            dungeon = GetComponent<WorldState>() == null;
+            if (!dungeon) yield return null;
             var keep = Resources.Load<Material>("EchoShaderKeep/WorldSurfaceSkin");
             skinShader = keep != null ? keep.shader : Shader.Find("Echo/WorldSurfaceSkin");
             stone = Resources.Load<Texture2D>("EchoDungeon/Textures/StoneBlocks_Dark");
@@ -42,7 +44,7 @@ namespace EchoIslands
             ground = Resources.Load<Texture2D>("EchoWorldGround/DarkGround");
             if (skinShader == null || stone == null) yield break;
 
-            if (GetComponent<WorldState>() != null)
+            if (!dungeon)
             {
                 var flow = LevelFlow.Instance;
                 var forestRoot = flow != null ? flow.levelRoots[0] : null;
@@ -102,6 +104,12 @@ namespace EchoIslands
             if (shaderName.StartsWith("Echo/") ||
                 shaderName.Contains("Particle") || shaderName.Contains("Sprite") ||
                 shaderName.Contains("Unlit") || shaderName.Contains("Transparent")) return false;
+            // This set contains opaque prop atlases plus the stock translucent
+            // cauldron fill. Bind them with depth writes even in the cursed world.
+            // Particle, orb and portal materials are excluded separately.
+            if (dungeon && shaderName == "Standard")
+                return !source.HasProperty("_EmissionColor") ||
+                    source.GetColor("_EmissionColor").maxColorComponent <= .12f;
             if (source.renderQueue >= (int)UnityEngine.Rendering.RenderQueue.Transparent) return false;
             if (shaderName.Contains("Nature/") || shaderName.Contains("Tree") ||
                 source.GetTag("RenderType", false, "") == "TransparentCutout") return false;
@@ -138,7 +146,9 @@ namespace EchoIslands
             }
             var tint = source.HasProperty("_Color") ? source.GetColor("_Color") :
                 source.HasProperty("_BaseColor") ? source.GetColor("_BaseColor") : Color.white;
+            tint.a = 1f;
             replacement.SetColor("_Color", tint);
+            replacement.SetFloat("_Cull",dungeon ? 0f : 2f);
             replacement.SetFloat("_Glossiness", source.HasProperty("_Glossiness") ?
                 Mathf.Min(.28f, source.GetFloat("_Glossiness")) : .15f);
 
@@ -152,7 +162,7 @@ namespace EchoIslands
                 earthy && ground != null ? ground : stone);
             replacement.SetColor("_DarkTint", foliage ? new Color(.49f,.68f,.70f) :
                 earthy ? new Color(.57f,.65f,.72f) : new Color(.65f,.72f,.78f));
-            replacement.SetFloat("_DarkMix", foliage ? .66f : .82f);
+            replacement.SetFloat("_DarkMix", dungeon ? .48f : foliage ? .66f : .82f);
             replacement.SetFloat("_DarkTileScale", foliage ? .85f : 1.15f);
             return replacement;
         }

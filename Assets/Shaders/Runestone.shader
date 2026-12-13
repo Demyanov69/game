@@ -5,6 +5,8 @@ Shader "Echo/Runestone"
         _MainTex ("Carved stone, ice or oak", 2D) = "white" {}
         _Presence ("0 shared, 1 sun, 2 moon", Float) = 0
         _Ice ("Ice facets", Float) = 0
+        _NextStep ("Next landing direction, lane and phase", Vector) = (0,0,0,0)
+        _BreakAt ("Crumble deadline", Float) = -1
         _Rotor ("Marked rotor radius", Float) = 0
         _Wood ("Oak", Float) = 0
     }
@@ -23,7 +25,8 @@ Shader "Echo/Runestone"
             #include "UnityCG.cginc"
             #include "EchoShift.cginc"
             sampler2D _MainTex;
-            float _Presence, _Ice, _Wood, _Rotor;
+            float4 _NextStep; // slope, safe offset, next phase, launch boost
+            float _Presence, _Ice, _Wood, _Rotor, _BreakAt;
             struct Varyings
             {
                 float4 pos : SV_POSITION;
@@ -77,7 +80,7 @@ Shader "Echo/Runestone"
             {
                 float2 q = i.local.xz * i.size.xz;
                 float width = min(i.size.x,i.size.z);
-                // On the two gravity landings the sun marks the safe side.
+                // On rotors the world emblem marks the safe side.
                 float2 p = (q + float2(.87 * _Rotor,0)) / (width * lerp(.375,.27,_Rotor));
                 float aa = max(.012, .6 * fwidth(p.x) + .6 * fwidth(p.y));
                 float2 margin = (.5 - abs(i.local.xz)) * i.size.xz;
@@ -114,6 +117,35 @@ Shader "Echo/Runestone"
                     half bars = step(.58,frac((q.x+q.y)*3.1));
                     top = lerp(top,half3(.34,.075,.025),inside(zone-.84,.01)*(.52+.28*bars));
                     top = lerp(top,half3(1,.21,.036),ring);
+                }
+                [branch] if (_BreakAt >= 0)
+                {
+                    half warning = _BreakAt > 0 ? saturate(1-(_BreakAt-_Time.y)) : 0;
+                    half split = abs(frac(p.x*1.68 + abs(p.y+.1)*.84)-.5);
+                    half fracture = inside(split-.026-.06*warning,.016);
+                    top = lerp(top,lerp(half3(.13,.065,.09), half3(1,.19,.015),warning),
+                        fracture*(1-symbol));
+                    body += warning*half3(.68,.075,.015);
+                }
+                [branch] if (_NextStep.z > .5)
+                {
+                    if (_NextStep.w > .5)
+                    {
+                        // Paired violet chevrons sit either side of the world emblem.
+                        float2 rail = float2(abs(q.x)-i.size.x*.344, q.y);
+                        float chevron = abs(frac((rail.y + abs(rail.x)*.83)*2.65)-.5);
+                        float pulse = .76+.24*sin(6.0*_Time.y-rail.y*4.0);
+                        half arrows = inside(max(abs(rail.x)-.185, max(abs(rail.y)-.54, chevron-.119)),.016);
+                        top = lerp(top,half3(.76,.44,1)*pulse,arrows);
+                        body = lerp(body,half3(.72,.36,1)*pulse,running);
+                    }
+                    float2 at = q - float2(_NextStep.y, i.size.z*.5 - .245);
+                    float2 arrow = float2(at.x - _NextStep.x*at.y, at.y + _NextStep.x*at.x);
+                    float notch = max(abs(arrow.x)-min(.252,i.size.x*.295),
+                                      abs(arrow.y + abs(arrow.x)*.54 - .065)-.044);
+                    half3 guide = _NextStep.z < 1.5 ? half3(1,.74,.16) : half3(.12,1,.96);
+                    top = lerp(top,half3(.035,.024,.018),inside(notch-.027,.013));
+                    top = lerp(top,guide,inside(notch,.013));
                 }
                 color = lerp(body,top,face);
                 half arc = saturate(1 - abs(length(p) - i.reveal*2.35) * 3);

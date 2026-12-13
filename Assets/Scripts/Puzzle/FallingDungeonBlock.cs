@@ -28,7 +28,7 @@ namespace EchoIslands
             if (recovery > 0f)
             {
                 recovery -= Time.deltaTime;
-                float drop = Mathf.Min(9.4f,(2.25f-recovery)*13f);
+                float drop = Mathf.Min(rest.y+3.4f,(2.25f-recovery)*13f);
                 transform.position = rest + Vector3.down * drop;
                 if (recovery <= 0f) { transform.position = rest; countdown = -1f; }
             }

@@ -11,7 +11,7 @@ namespace EchoIslands
     public static partial class DungeonCampaignBuilder
     {
         static Material stone, floor, metal, wood, platformTile, cyan, gold, lava, ice, darkTile, lightTile;
-        static Material moonIce, sunIce, stoneTrim, grate, spindleTile, silver;
+        static Material moonIce, sunIce, stoneTrim, grate, spindleTile, moonSpindle, silver;
         static Mesh spikeMesh;
         static readonly Dictionary<string, GameObject> props = new();
         static readonly Dictionary<string, Bounds> propBounds = new();
@@ -39,6 +39,8 @@ namespace EchoIslands
             spindleTile = new Material(lightTile) { name = "Sun • marked rotor radius" };
             spindleTile.SetFloat("_Rotor",1f);
             darkTile = DeckFinish("Moon • turquoise obsidian", WorldPresence.Dark);
+            moonSpindle = new Material(darkTile) { name = "Moon • marked rotor radius" };
+            moonSpindle.SetFloat("_Rotor",1f);
             wood = DeckFinish("Shared oak", WorldPresence.Both, oak:true);
             ice = DeckFinish("Shared ice", WorldPresence.Both, icy:true);
             sunIce = DeckFinish("Sun • ice", WorldPresence.Light, icy:true);
@@ -187,7 +189,7 @@ namespace EchoIslands
                 vertices[i*3+2] = top;
             }
             mesh.vertices = vertices;
-            mesh.triangles = new int[] { 0,1,2, 3,4,5, 6,7,8, 9,10,11 };
+            mesh.triangles = new int[] { 0,2,1, 3,5,4, 6,8,7, 9,11,10 };
             var uv = new Vector2[12];
             for(int i=0;i<4;i++)
             {
@@ -202,7 +204,7 @@ namespace EchoIslands
             return mesh;
         }
 
-        static void ForgeSpike(Transform root, Vector3 basePos, float height = .85f)
+        static GameObject ForgeSpike(Transform root, Vector3 basePos, float height = .85f)
         {
             var pivot = Empty(root, "Forged pointed death spike", basePos);
             // A modest trigger avoids unfair collisions before the pointed object.
@@ -224,12 +226,17 @@ namespace EchoIslands
                 new Vector3(.82f,.07f,.82f),metal);
             var socketCollider=socket.GetComponent<Collider>();
             if(socketCollider!=null)socketCollider.enabled=false;
+            return pivot.gameObject;
         }
 
         static GameObject Exhibit(Transform root, string modelName, Vector3 center, Vector3 size, float yaw = 0f, float lean = 0f)
         {
             var prefab = LoadProp(modelName);
-            if (prefab == null) return null;
+            if (prefab == null)
+            {
+                Debug.LogError("Missing EchoDungeon prefab: " + modelName);
+                return null;
+            }
             if (!propBounds.TryGetValue(modelName, out var model))
             {
                 model = MeasureProp(prefab);
@@ -237,20 +244,46 @@ namespace EchoIslands
             }
             var go = UnityEngine.Object.Instantiate(prefab, root, false);
             go.name = "Asset_" + modelName;
+            foreach (var renderer in go.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var filter = renderer.GetComponent<MeshFilter>();
+                if (filter == null || filter.sharedMesh == null)
+                {
+                    Debug.LogError("Missing mesh in " + modelName,go);
+                    continue;
+                }
+                // A surplus material makes Unity draw the last submesh twice.
+                var materials = renderer.sharedMaterials;
+                int count = filter.sharedMesh.subMeshCount;
+                bool repair = materials.Length != count;
+                if (repair) System.Array.Resize(ref materials,count);
+                for (int i=0; i<count; i++)
+                    if (materials[i] == null || materials[i].shader == null || !materials[i].shader.isSupported ||
+                        materials[i].shader.name == "Hidden/InternalErrorShader")
+                    {
+                        materials[i] = stone;
+                        repair = true;
+                    }
+                if (repair) renderer.sharedMaterials = materials;
+                renderer.enabled = true;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             go.transform.localRotation = Quaternion.Euler(0f,yaw,0f);
             foreach (var c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
             // Each stock chandelier contains eight lights. Use the room's pooled
             // lighting instead, and retain the original luminous candle meshes.
             if (modelName == "Chandelier" || modelName == "Torch_Wall")
                 foreach (var lamp in go.GetComponentsInChildren<Light>(true))
-                    lamp.gameObject.SetActive(false);
+                    lamp.enabled = false;
             Vector3 target = Mathf.Abs(Mathf.Sin(yaw * Mathf.Deg2Rad)) > .9f
                 ? new Vector3(size.z,size.y,size.x) : size;
             Vector3 local = model.size;
             go.transform.localScale = new Vector3(target.x/Mathf.Max(.01f,local.x),
                 target.y/Mathf.Max(.01f,local.y), target.z/Mathf.Max(.01f,local.z));
             go.transform.localRotation *= Quaternion.Euler(0f,0f,lean);
-            go.transform.position += root.TransformPoint(center) - go.transform.TransformPoint(model.center);
+            // Author positions in room space. This also avoids subtracting two
+            // large world coordinates in the later chapters.
+            go.transform.localPosition = center - go.transform.localRotation * Vector3.Scale(go.transform.localScale,model.center);
             return go;
         }
 
@@ -260,12 +293,14 @@ namespace EchoIslands
             bay.localRotation = Quaternion.Euler(0f,yaw,0f);
             var light = Empty(bay,"Intact stonework",Vector3.zero);
             var dark = Empty(bay,"Collapsed stonework",Vector3.zero);
-            Exhibit(light,"Dungeon_Custom_Border_Arched",new Vector3(0f,2.1f,0f),new Vector3(5f,4.2f,.46f));
-            Exhibit(light,index%2==0?"Jail_Wall":"Dungeon_Wall_Window",new Vector3(0f,1.85f,.24f),new Vector3(3.9f,3.65f,.25f));
-            Exhibit(light,index%2==0?"Shield":"Banner",new Vector3(-2f,2.6f,-.30f),new Vector3(.75f,1.35f,.16f));
-            Exhibit(dark,"Jail_Wall_broken",new Vector3(.25f,1.45f,0f),new Vector3(4.5f,2.8f,.5f),0f,-8f);
-            Exhibit(dark,"Pillar",new Vector3(-1.9f,.8f,-.18f),new Vector3(.65f,1.65f,.65f),0f,13f);
-            Exhibit(dark,"Plant_Root",new Vector3(1.3f,2.4f,-.24f),new Vector3(1.9f,2.5f,.37f),0f,-27f);
+            // Sill extends into the masonry behind the recess. The two sets of
+            // bars share this sill, but are never rendered at the same time.
+            Decoration(bay,"Подоконник",new Vector3(0,.09f,.02f),new Vector3(4.66f,.18f,.95f),stone);
+            Frame(bay,new Vector3(0,.18f,-.085f),3.48f,3.11f,.56f);
+            Exhibit(light,index%2==0?"Jail_Wall":"Dungeon_Wall_Window",
+                new Vector3(0,1.64f,.115f),new Vector3(3.43f,2.92f,.17f));
+            Exhibit(dark,"Jail_Wall_broken",new Vector3(0,1.60f,.062f),new Vector3(3.43f,2.84f,.31f));
+            Exhibit(dark,"Skull",new Vector3(.94f,.336f,-.275f),new Vector3(.29f,.312f,.33f),-16f);
             bay.gameObject.AddComponent<DungeonRuin>().Configure(light.gameObject,dark.gameObject);
         }
 
@@ -288,41 +323,33 @@ namespace EchoIslands
         }
 
         static readonly Room[] Trials = {
-            new(Course.Banks,"Расколотая галерея", 90),
-            new(Course.Lifts,"Колёсный зал"),
-            new(Course.Beams,"Мосты дозорных", -90),
-            new(Course.Blades,"Зал маятников", -90),
-            new(Course.Frost,"Зимний склеп"),
-            new(Course.Forge,"Плавильня", 90),
-            new(Course.Branch,"Зеркальная колоннада", 90),
-            new(Course.Collapse,"Обвальный архив"),
-            new(Course.Lifts,"Цепная шахта", -90),
-            new(Course.Blades,"Оружейная стражи", -90),
-            new(Course.Banks,"Последний пролёт", 90)
+            new(Course.Banks,"Янтарная лестница",90),
+            new(Course.Lifts,"Шахта противовесов",-90),
+            new(Course.Beams,"Канаты дозорных",-90),
+            new(Course.Blades,"Зал маятников",90),
+            new(Course.Frost,"Ледяной спуск",90),
+            new(Course.Forge,"Зубцы горна",-90),
+            new(Course.Branch,"Две дороги",-90),
+            new(Course.Collapse,"Обвальный архив",90)
         };
 
         static readonly Room[] Temple = {
-            new(Course.Gravity,"Врата левой стены",90),
-            new(Course.Gravity,"Потолок хранителей"),
-            new(Course.Gravity,"Обратная галерея",-90),
-            new(Course.Gravity,"Храм перевёрнутых арок",-90),
-            new(Course.Gravity,"Висячие фонари"),
-            new(Course.Gravity,"Подвесная оружейная",90),
-            new(Course.Gravity,"Склеп северной опоры",90),
-            new(Course.Gravity,"Ледяной потолок"),
+            new(Course.Gravity,"Ступени левой стены",90),
+            new(Course.Gravity,"Подвесные мостки",-90),
+            new(Course.Gravity,"Переправа через шахту",90),
+            new(Course.Gravity,"Четыре грани",-90),
+            new(Course.Gravity,"Осыпавшийся потолок",-90),
+            new(Course.Gravity,"Печати хранителей",90)
         };
 
         static readonly Room[] Countdown = {
-            new(Course.Banks,"Вестибюль хронометра",90),
-            new(Course.Beams,"Порог обратного хода"),
-            new(Course.Gravity,"Часовая стрелка",-90),
+            new(Course.Banks,"Первый удар",-90),
+            new(Course.Beams,"Минутная стрелка",90),
+            new(Course.Gravity,"Перевёрнутый циферблат",90),
             new(Course.Lifts,"Спуск противовесов",-90),
-            new(Course.Blades,"Ходовой механизм"),
+            new(Course.Blades,"Ходовой механизм",-90),
             new(Course.Forge,"Раскалённые минуты",90),
-            new(Course.Gravity,"Стена обратного хода",90),
-            new(Course.Frost,"Замёрзшие секунды"),
-            new(Course.Beams,"Развилка циферблата",-90),
-            new(Course.Gravity,"Последний оборот",-90)
+            new(Course.Gravity,"Последний оборот",90)
         };
 
         public static GameObject Build(int number, Transform player, out Transform spawn)
@@ -332,7 +359,7 @@ namespace EchoIslands
             root.SetActive(false);
             root.transform.position = Origins[number];
             var visibility = root.AddComponent<DungeonVisibility>();
-            visibility.Configure(player, number == 4 ? 25f : 31f);
+            visibility.Configure(player, number == 4 ? 29f : 38f);
             if (number == 4) BuildMaze(root.transform, visibility, out spawn);
             else BuildCourse(root.transform, visibility, number, out spawn);
             visibility.Refresh(spawn.position);
@@ -355,16 +382,17 @@ namespace EchoIslands
                 float height = gravityRoom ? 10.9f : 7.4f + index % 3 * .7f;
                 var room = Empty(root, plan.title, entry);
                 room.localRotation = Quaternion.Euler(0f, heading, 0f);
-                Shell(room, length, height, gravityRoom, index);
+                Shell(room, length, height, gravityRoom, index, plan.course == Course.Collapse);
                 FurnishLanding(room, plan.course, length, index);
-                Walkable(room, "Входная площадка", 0f, timed && index == 0 ? 9f : 7.1f);
+                Walkable(room, "Входная площадка", 0f, 7.1f);
                 Walkable(room, "Площадка у выхода", gravityRoom ? 52f : 45.3f, length);
-                if (index == 0) Wall(room,Vector3.back,0f,height,false);
+                Wall(room,Vector3.back,0f,height,index != 0);
                 if (timed && index == 0) PlaceClock(room);
-                SavePad(room, new Vector3(0f, 0f, 2.1f), index + 1);
+                string hint = $"Зал {index+1} из {rooms.Length}  ·  {plan.title}";
+                if (index == 0 && level == 2) hint += "\nУдерживайте пробел и смените мир в прыжке.";
+                SavePad(room, new Vector3(0f, 0f, 2.1f), index + 1, hint: hint);
 
-                if (gravityRoom) BuildGravity(room, index, timed);
-                else BuildParkour(room, plan.course, index, timed);
+                BuildRoute(room, timed ? Sprint[index] : gravityRoom ? TempleRoutes[index] : TrialRoutes[index], timed, height);
                 visibility.Add(room, Vector3.forward * (length*.5f), new Vector3(Width, 0f, length));
 
                 Vector3 direction = room.localRotation * Vector3.forward;
@@ -381,10 +409,10 @@ namespace EchoIslands
             Shell(finale, 22f, 7.6f, false, rooms.Length);
             Wall(finale, Vector3.forward, 22f, 7.6f, false);
             GratedFloor(finale,Width,22f,11f);
-            SavePad(finale, new Vector3(0f,0f,2f), rooms.Length + 1);
+            SavePad(finale, new Vector3(0f,0f,2f), rooms.Length + 1, hint: "Святилище  ·  Сфера видна в тёмном мире");
             PlaceOrb(finale, new Vector3(-2.35f,1.52f,9f));
             PlacePortal(finale, new Vector3(0f,0f,17.5f), level + 1);
-            Exhibit(finale, "Banner", new Vector3(4.8f,3.5f,16f), new Vector3(.3f,2.7f,1.4f), 90f);
+            Exhibit(finale,"Banner",new Vector3(0,3.31f,21.56f),new Vector3(1.48f,2.68f,.26f),180f);
             Exhibit(finale, "Cauldron_Full", new Vector3(3.8f,.7f,8f), new Vector3(1.45f,1.4f,1.45f));
             visibility.Add(finale, Vector3.forward * 11f, new Vector3(Width, 0f, 22f));
         }
@@ -396,14 +424,17 @@ namespace EchoIslands
             GratedFloor(hall,Width,Width,0f);
             Box(hall,"Свод коридора",new Vector3(0f,4.75f,0f),new Vector3(12f,.6f,12f),stone);
             foreach (Vector3 face in new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left })
-                Wall(hall, face, 6f, 4.5f, Vector3.Dot(face,incoming) > .99f || Vector3.Dot(face,outgoing) > .99f, .65f);
+                if (Vector3.Dot(face,incoming)<.99f && Vector3.Dot(face,outgoing)<.99f)
+                    Wall(hall,face,6f,4.5f,false,.65f);
             var niche = Empty(hall,"Караульная ниша",Vector3.zero);
             niche.localRotation = Quaternion.LookRotation(outgoing);
             float sign = Vector3.Dot(niche.right,incoming) > 0f ? -1f : 1f;
-            Exhibit(niche,"Pillar",new Vector3(sign*5.13f,2.22f,0f),new Vector3(.94f,4.44f,.94f));
-            Exhibit(niche,"Banner",new Vector3(sign*5.42f,2.6f,-2.14f),new Vector3(.27f,2.67f,1.48f),sign*90f);
+            Decoration(niche,"Пилон",new Vector3(sign*5.13f,2.20f,0f),new Vector3(.94f,3.66f,.94f),stone);
+            Decoration(niche,"Пята",new Vector3(sign*5.13f,.185f,0f),new Vector3(1.13f,.37f,1.13f),floor);
+            Decoration(niche,"Капитель",new Vector3(sign*5.13f,4.24f,0f),new Vector3(1.13f,.42f,1.13f),floor);
+            Exhibit(niche,"Banner",new Vector3(sign*5.55f,2.6f,-2.14f),new Vector3(.27f,2.67f,1.48f),sign*90f);
             Exhibit(niche,index%2==0?"Chest":"Barrel_Closed",new Vector3(sign*4.73f,.45f,1.58f),new Vector3(1.13f,.90f,1.03f),sign*90f);
-            Exhibit(niche,"Torch_Wall",new Vector3(sign*4.49f,2.34f,0f),new Vector3(.42f,1.03f,.20f),-sign*90f);
+            Exhibit(niche,"Torch_Wall",new Vector3(sign*4.47f,2.34f,0f),new Vector3(.42f,1.03f,.20f),-sign*90f);
             Glow(niche,"Свет на повороте",new Vector3(sign*3.84f,2.72f,0f),new Color(1f,.65f,.29f),2.6f,9f);
             return hall;
         }
@@ -414,26 +445,25 @@ namespace EchoIslands
             panel.localRotation = Quaternion.LookRotation(direction);
             if (!opening)
             {
-                Box(panel,"Кладка",Vector3.up * height*.5f,new Vector3(Width+.16f,height,thickness),stone);
+                Box(panel,"Кладка",Vector3.up * height*.5f,new Vector3(Width,height,thickness),stone);
                 return;
             }
 
             float shoulder = (Width - DoorWidth) * .5f;
             for (int sign = -1; sign <= 1; sign += 2)
                 Box(panel,"Простенок",new Vector3(sign*(DoorWidth*.5f+shoulder*.5f),height*.5f,0f),
-                    new Vector3(shoulder+.08f,height,thickness),stone);
+                    new Vector3(shoulder,height,thickness),stone);
             Box(panel,"Перемычка",new Vector3(0f,(height+DoorHeight)*.5f,0f),
-                new Vector3(DoorWidth+.12f,height-DoorHeight,thickness),stone);
-            Exhibit(panel,"Dungeon_Custom_Border_Arched",new Vector3(0f,1.60f,-.48f),
-                new Vector3(DoorWidth+.9f,3.8f,.64f));
+                new Vector3(DoorWidth,height-DoorHeight,thickness),stone);
+            Frame(panel,Vector3.zero,DoorWidth,DoorHeight,1.08f);
         }
 
         static void Walkable(Transform room, string title, float from, float to)
         {
-            Box(room,title,new Vector3(0f,-.36f,(from+to)*.5f),new Vector3(Width,.72f,to-from+.03f),floor);
+            Box(room,title,new Vector3(0f,-.36f,(from+to)*.5f),new Vector3(Width,.72f,to-from),floor);
         }
 
-        static void Shell(Transform root, float length, float height, bool gravityRoom, int seed)
+        static void Shell(Transform root, float length, float height, bool gravityRoom, int seed, bool fallingBlocks = false)
         {
             int bays = length > 30f ? 6 : 3;
             float pitch = length/bays;
@@ -449,34 +479,35 @@ namespace EchoIslands
                     float z = (bay+.5f)*pitch;
                     bool aisle = gravityRoom && bay>0 && bay<bays-1;
                     // Keep the entire footprint of the side and ceiling routes clear.
-                    float y = aisle ? 1.49f : 2.11f;
-                    Exhibit(root,"Torch_Wall",new Vector3(sign*5.43f,y,z),
+                    bool recess = bay>0 && bay<bays-1 && (bay+seed+(sign>0 ? 1 : 0))%3 == 0;
+                    float y = aisle ? 1.49f : 2.14f;
+                    float torchZ = recess && !aisle ? z-2.67f : z;
+                    Exhibit(root,"Torch_Wall",new Vector3(sign*5.46f,y,torchZ),
                         new Vector3(.49f,1.09f,.20f),-sign*90f);
                     if (sign == (bay%2 == 0 ? 1 : -1) && bay%3!=1)
-                        Glow(root,"Факел",new Vector3(sign*4.78f,y+.43f,z),new Color(1f,.65f,.30f),2.18f,9f);
-                    if ((bay+seed+(sign>0 ? 1 : 0))%3 == 0)
+                        Glow(root,"Факел",new Vector3(sign*4.78f,y+.43f,torchZ),new Color(1f,.65f,.30f),2.18f,9f);
+                    if (recess)
                     {
-                        float baseY = aisle ? 6.32f : .22f;
-                        Alcove(root,new Vector3(sign*5.32f,baseY,z+1.07f),sign*90f,seed+bay);
+                        Alcove(root,new Vector3(sign*5.36f,aisle?6.66f:.21f,z),sign*90f,seed+bay);
                         if (!aisle)
-                            Exhibit(root,"Balcony_Railing",new Vector3(sign*4.99f,.65f,z+1.06f),
-                                new Vector3(.21f,.85f,4.1f),sign*90f);
+                            Exhibit(root,"Balcony_Railing",new Vector3(sign*5.05f,.815f,z),
+                                new Vector3(.17f,.85f,3.48f),sign*90f);
                     }
                     else
                     {
-                        float flagY = aisle ? 7.79f : 3.64f;
-                        Exhibit(root,"Banner",new Vector3(sign*5.53f,flagY,z-1.59f),
-                            new Vector3(.24f,2.66f,1.32f),sign*90f);
+                        float flagY = aisle ? 9.09f : 3.12f;
+                        Exhibit(root,"Banner",new Vector3(sign*5.57f,flagY,z-1.6f),
+                            new Vector3(.24f,2.60f,1.32f),sign*90f);
                     }
                 }
             }
 
             Box(root,"Каменный свод",new Vector3(0f,height+.25f,length*.5f),
-                new Vector3(Width+.2f,.64f,length+.15f),stone);
-            Wall(root,Vector3.back,0f,height,true);
+                new Vector3(Width,.64f,length),stone);
+            if (length <= 30f) Wall(root,Vector3.back,0f,height,true);
             if (length > 30f) Wall(root,Vector3.forward,length,height,true);
-            float lampZ = gravityRoom ? pitch*.5f : length>30f ? pitch*2.5f : pitch*1.5f;
-            Exhibit(root,"Chandelier",new Vector3(0f,height-1.16f,lampZ),new Vector3(2.04f,2.30f,2.04f));
+            float lampZ = gravityRoom || fallingBlocks ? pitch*.5f : length>30f ? pitch*2.5f : pitch*1.5f;
+            Exhibit(root,"Chandelier",new Vector3(0f,height-1.22f,lampZ),new Vector3(2.04f,2.30f,2.04f));
             Glow(root,"Свет люстры",new Vector3(0f,height-2.21f,lampZ),new Color(1f,.73f,.39f),2.6f,12f);
         }
 
@@ -484,7 +515,7 @@ namespace EchoIslands
         {
             // Collections stay on solid landings, beyond either side of the door.
             float side = index%2==0 ? -1f : 1f;
-            var bay = Empty(room,"Утварь у входа",new Vector3(side*4.35f,0f,3.54f));
+            var bay = Empty(room,"Утварь у входа",new Vector3(side*3.93f,0f,3.59f));
             bay.localRotation = Quaternion.Euler(0f,-side*90f,0f);
             switch (course)
             {
@@ -504,14 +535,14 @@ namespace EchoIslands
                 default:
                     Exhibit(bay,"Barrel_Closed",new Vector3(.92f,.62f,-.46f),new Vector3(1.13f,1.24f,1.13f));
                     Exhibit(bay,"Chest",new Vector3(-.77f,.43f,-.29f),new Vector3(1.48f,.86f,.87f),-8f);
-                    Exhibit(bay,"Amphora",new Vector3(.33f,.34f,.25f),new Vector3(.48f,.68f,.48f));
+                    Exhibit(bay,"Amphora",new Vector3(.33f,.38f,.56f),new Vector3(.38f,.76f,.38f));
                     break;
             }
             Exhibit(room,"Skull",new Vector3(-side*3.46f,.18f,length-3.23f),new Vector3(.43f,.36f,.51f),-33f);
-            Exhibit(room,"Bone",new Vector3(-side*3.16f,.065f,length-3.63f),new Vector3(.54f,.13f,.14f),24f);
+            Exhibit(room,"Bone",new Vector3(-side*2.94f,.065f,length-3.81f),new Vector3(.14f,.13f,.56f),51f);
         }
 
-        static void SavePad(Transform floorSpace, Vector3 spot, int id, Vector3? heading = null, float triggerWidth = 11.25f)
+        static void SavePad(Transform floorSpace, Vector3 spot, int id, Vector3? heading = null, float triggerWidth = 11.25f, string hint = null)
         {
             var zone = Empty(floorSpace,"Контрольная точка " + id,spot);
             if (heading.HasValue) zone.localRotation = Quaternion.LookRotation(heading.Value);
@@ -524,6 +555,7 @@ namespace EchoIslands
             var save = zone.gameObject.AddComponent<CheckpointTrigger>();
             save.checkpoint = Empty(zone,"Позиция возрождения",new Vector3(0f,.12f,.12f));
             save.id = id;
+            save.hint = hint;
             Decoration(zone,"Бронзовая метка",new Vector3(0f,.014f,0f),new Vector3(2.7f,.027f,.95f),gold);
             Decoration(zone,"Светящаяся руна",new Vector3(0f,.038f,0f),new Vector3(1.8f,.025f,.12f),cyan);
         }
@@ -542,28 +574,50 @@ namespace EchoIslands
             return go;
         }
 
-        static void KillVolume(Transform root, string name, Vector3 position, Vector3 size)
-        {
-            var zone = Empty(root,name,position).gameObject;
-            var trigger = zone.AddComponent<BoxCollider>();
-            trigger.size = size;
-            Hazard(zone);
-        }
-
         static void PlaceClock(Transform room)
         {
-            Exhibit(room,"CrystalBall_Stand",new Vector3(0f,.47f,5.3f),new Vector3(1.16f,.94f,1.16f));
-            var clock = Empty(room,"Парящие часы",new Vector3(0f,1.42f,5.3f));
-            var col = clock.gameObject.AddComponent<SphereCollider>();
-            col.radius = .48f;
-            col.isTrigger = true;
-            var face = Empty(clock,"Циферблат",Vector3.zero);
-            face.localScale = Vector3.one * 1.6f;
-            ToolController.BuildWatchFace(face);
-            Glow(clock,"Свечение часов",Vector3.zero,new Color(1f,.68f,.32f),1.7f,4.5f);
-            var pickup = clock.gameObject.AddComponent<ToolPickup>();
-            pickup.kind = ToolKind.Clock;
-            pickup.hint = "E — взять часы";
+            // A floor-standing clock, with a solid case and a separate hand pivot.
+            var root = Empty(room,"Часы хранителя",new Vector3(-.48f,0f,3.98f));
+            var clock = root.gameObject.AddComponent<VaultClock>();
+            var body = root.gameObject.AddComponent<BoxCollider>();
+            body.center = new Vector3(0,1.13f,0);
+            body.size = new Vector3(1.43f,2.26f,.58f);
+            Decoration(root,"Основание",new Vector3(0,.15f,0),new Vector3(1.63f,.30f,.85f),stone);
+            Decoration(root,"Корпус",new Vector3(0,1.22f,.12f),new Vector3(1.20f,1.84f,.39f),metal);
+            Decoration(root,"Карниз",new Vector3(0,2.22f,.12f),new Vector3(1.52f,.16f,.56f),gold);
+            for (int i=-1; i<=1; i+=2)
+                Decoration(root,"Стойка",new Vector3(i*.65f,1.22f,.08f),new Vector3(.10f,1.84f,.50f),gold);
+            var face = Empty(root,"Циферблат",new Vector3(0,1.46f,0));
+            void Disc(string title,float z,float diameter,float depth,Material mat)
+            {
+                var obj = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                obj.name = title;
+                obj.transform.SetParent(face,false);
+                obj.transform.localPosition = Vector3.forward*z;
+                obj.transform.localScale = new Vector3(diameter,depth*.5f,diameter);
+                obj.transform.localRotation = Quaternion.Euler(90f,0,0);
+                obj.GetComponent<Collider>().enabled = false;
+                obj.GetComponent<Renderer>().sharedMaterial = mat;
+            }
+            Disc("Обод",-.145f,1.40f,.14f,gold);
+            Disc("Эмаль",-.226f,1.23f,.025f,metal);
+            for (int i=0; i<12; i++)
+            {
+                var rotation = Quaternion.Euler(0,0,-30*i);
+                Decoration(face,"Деление",rotation*new Vector3(0,.526f,-.247f),
+                    new Vector3(.031f,i%3==0 ? .145f : .085f,.018f),silver).transform.localRotation = rotation;
+            }
+            clock.hand = Empty(face,"Отсчёт",Vector3.zero);
+            Decoration(clock.hand,"Стрелка",new Vector3(0,.216f,-.274f),new Vector3(.046f,.47f,.032f),cyan);
+            Disc("Ось",-.294f,.136f,.035f,gold);
+            Glow(root,"Свет циферблата",new Vector3(0,1.46f,-.55f),new Color(1f,.67f,.33f),1.6f,4f);
+            clock.gate = Empty(room,"Затвор хронометра",new Vector3(0,0,6.52f)).gameObject;
+            var barrier = clock.gate.AddComponent<BoxCollider>();
+            barrier.size = new Vector3(12,4.35f,.25f);
+            barrier.center = Vector3.up*2.175f;
+            for (int i=-1; i<=1; i++)
+                Exhibit(clock.gate.transform,"Portcullis_Metal",new Vector3(i*3.8f,2.17f,0),new Vector3(3.8f,4.34f,.23f));
+            Decoration(clock.gate.transform,"Направляющая",new Vector3(0,4.42f,0),new Vector3(11.4f,.16f,.40f),metal);
         }
 
         static void PlaceOrb(Transform root, Vector3 position)
@@ -587,7 +641,7 @@ namespace EchoIslands
             var portal = gate.gameObject.AddComponent<PortalFrame>();
             portal.nextLevel = next;
             portal.requiresStaff = needsStaff;
-            Exhibit(gate,"Dungeon_Custom_Border_Arched",new Vector3(0f,1.99f,.20f),new Vector3(4.86f,4.12f,.94f));
+            Frame(gate,new Vector3(0f,.14f,0),2.68f,3.34f,.93f);
             Box(gate,"Опора портала",new Vector3(0f,.07f,.02f),new Vector3(4.85f,.14f,2.76f),stone);
             var target = gate.gameObject.AddComponent<BoxCollider>();
             target.isTrigger = true;

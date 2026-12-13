@@ -113,9 +113,13 @@ namespace EchoIslands
             if (portal != null)
             {
                 var pos = portal.transform.position;
-                pos.y = GroundHeight(pos) + 0.16f;
+                float leftGround = GroundHeight(pos + Vector3.forward*1.55f);
+                float rightGround = GroundHeight(pos - Vector3.forward*1.55f);
+                pos.y = Mathf.Max(GroundHeight(pos), Mathf.Max(leftGround,rightGround));
                 portal.transform.position = pos;
                 portal.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+                FitGardenPost(portal.transform.Find("PortalFrameLeft"),pos.y-leftGround);
+                FitGardenPost(portal.transform.Find("PortalFrameRight"),pos.y-rightGround);
                 var socket = portal.transform.Find("OrbSocket");
                 if (socket != null) socket.localPosition = new Vector3(2.55f, 1.25f, -0.95f);
                 var frame = portal.GetComponent<PortalFrame>();
@@ -125,6 +129,17 @@ namespace EchoIslands
             // The open-air tutorial now has the same safe respawn system as the
             // dungeons: staff, far river bank, spectral orb and final gateway.
             InstallFirstLevelCheckpoints(bridge.transform, orb, portal);
+        }
+
+        static void FitGardenPost(Transform post, float drop)
+        {
+            if (post == null) return;
+            var size = post.localScale;
+            size.y = 3.30f + drop + .045f;
+            post.localScale = size;
+            var pos = post.localPosition;
+            pos.y = 3.30f - size.y*.5f;
+            post.localPosition = pos;
         }
 
         void InstallFirstLevelCheckpoints(Transform bridge, GameObject orb, GameObject portal)

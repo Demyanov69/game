@@ -51,6 +51,10 @@ namespace EchoIslands
             {
                 Vector3 offset = tree.position - course;
                 if (offset.x*offset.x + offset.z*offset.z > 42f*42f) continue;
+                // Only replace the complete prefab. Treating every LOD child
+                // as a separate tree creates stacks of coincident trunks.
+                if (tree.name.Contains("_LOD") || tree.parent != null && tree.parent.GetComponentInParent<LODGroup>() != null)
+                    continue;
                 string name = tree.name;
                 GameObject deadModel = name.StartsWith("PT_Pine_Tree") && name.Contains("green") ? pine :
                     name.StartsWith("PT_Fruit_Tree") && !name.Contains("dead") && !name.Contains("stump") ? fruit :

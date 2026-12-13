@@ -28,6 +28,7 @@ namespace EchoIslands
 
         void Awake()
         {
+            if (kind == ToolKind.Staff) StaffSurface.Apply(gameObject);
             cachedColliders = GetComponentsInChildren<Collider>(true);
             cachedRenderers = GetComponentsInChildren<Renderer>(true);
             baseScale = transform.localScale;
@@ -46,7 +47,7 @@ namespace EchoIslands
         public void Take(ToolController tools)
         {
             if (busy || tools == null) return;
-            if (kind == ToolKind.Staff && tools.staff || kind == ToolKind.Clock && tools.clock)
+            if (kind == ToolKind.Staff && tools.staff)
             {
                 gameObject.SetActive(false);
                 return;

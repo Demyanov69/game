@@ -7,43 +7,14 @@ namespace EchoIslands
     {
         static readonly Dictionary<int, Texture2D> cache = new Dictionary<int, Texture2D>();
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void Install()
-        {
-            var hook = new GameObject("StaffSurfaceHook");
-            hook.hideFlags = HideFlags.HideAndDontSave;
-            hook.AddComponent<StaffSurfaceHook>();
-        }
-
-        sealed class StaffSurfaceHook : MonoBehaviour
-        {
-            float elapsed;
-
-            void Update()
-            {
-                elapsed += Time.deltaTime;
-                var renderers = FindObjectsByType<Renderer>(FindObjectsSortMode.None);
-                for (int i = 0; i < renderers.Length; i++)
-                {
-                    var r = renderers[i];
-                    if (r == null) continue;
-                    string n = r.gameObject.name;
-                    string root = r.transform.root.name;
-                    if (n.IndexOf("staff", System.StringComparison.OrdinalIgnoreCase) < 0 &&
-                        root.IndexOf("staff", System.StringComparison.OrdinalIgnoreCase) < 0)
-                        continue;
-                    Apply(r.gameObject);
-                }
-                if (elapsed > 3f) Destroy(gameObject);
-            }
-        }
+        static readonly Dictionary<int,Material> finishes = new();
 
         public static void Apply(GameObject root)
         {
             if (root == null) return;
             var shader = Shader.Find("Echo/StaffLit");
             if (shader == null) shader = Shader.Find("Unlit/Texture");
-            var renderers = root.GetComponentsInChildren<Renderer>(true);
+            var renderers = root.GetComponentsInChildren<MeshRenderer>(true);
             bool glowAdded = root.GetComponentInChildren<Light>() != null;
             for (int i = 0; i < renderers.Length; i++)
             {
@@ -55,6 +26,11 @@ namespace EchoIslands
                 for (int m = 0; m < sources.Length; m++)
                 {
                     int kind = Classify(renderer.gameObject.name, sources[m], m);
+                    if (finishes.TryGetValue(kind,out var existing) && existing != null)
+                    {
+                        next[m] = existing;
+                        continue;
+                    }
                     Color tint = kind == 2
                         ? new Color(0.45f, 0.22f, 0.72f)
                         : kind == 1
@@ -75,9 +51,10 @@ namespace EchoIslands
                         mat.SetColor("_Emission", emission);
                         mat.SetFloat("_EmissionStrength", kind == 2 ? 0.55f : 0f);
                     }
+                    finishes[kind] = mat;
                     next[m] = mat;
                 }
-                renderer.materials = next;
+                renderer.sharedMaterials = next;
             }
 
             if (!glowAdded)

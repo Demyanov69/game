@@ -12,6 +12,28 @@ namespace EchoIslands
         static readonly Dictionary<Vector2, Mesh> gratings = new();
         static Mesh cryptPiers, sealArrows;
 
+        static Mesh archFrame;
+
+        // A freestanding frame has neither a floor nor a wall across the opening.
+        // Inner span 4 m, crown at 3.40 m. All jambs start exactly on their sill.
+        static void Frame(Transform parent, Vector3 bottom, float opening, float height, float depth)
+        {
+            if (archFrame == null)
+            {
+                var m = new Masonry();
+                m.Arch(0f,2.38f,2f,1.02f,.82f);
+                for (int sign=-1; sign<=1; sign+=2)
+                {
+                    m.Block(sign*2.24f,1.255f,0f,.48f,1.73f,.84f,.93f);
+                    m.Block(sign*2.24f,.195f,0f,.64f,.39f,.98f,.77f);
+                    m.Block(sign*2.24f,2.25f,0f,.68f,.26f,1f,1.18f);
+                }
+                archFrame = m.Finish("Каменный архивольт");
+            }
+            var frame = FittedMesh(parent,archFrame,stoneTrim,bottom);
+            frame.transform.localScale = new Vector3(opening/4f,height/3.40f,depth);
+        }
+
         static Mesh SealArrows()
         {
             if (sealArrows != null) return sealArrows;
@@ -71,8 +93,8 @@ namespace EchoIslands
                 for (int j=0; j<count; j++)
                 {
                     bool key = j == count/2;
-                    float a = Mathf.PI * (j+.015f)/count;
-                    float b = Mathf.PI * (j+.985f)/count;
+                    float a = j == 0 ? 0f : Mathf.PI * (j+.015f)/count;
+                    float b = j == count-1 ? Mathf.PI : Mathf.PI * (j+.985f)/count;
                     float inner = key ? -.13f : 0f;
                     Course(Ring(a,inner),Ring(a,.48f),Ring(b,.48f),Ring(b,inner),z,
                         depth+(key ? .19f : 0f),key?1.46f:.92f+.095f*(j%3));
@@ -125,7 +147,7 @@ namespace EchoIslands
             var stonework = new Masonry();
             float pitch = length/bays;
             float spring = gravity ? 7.58f : height-2.82f;
-            float ribX = gravity ? 5.57f : 5.27f;
+            float ribX = gravity ? 5.59f : 5.27f;
             float width = gravity ? .33f : .89f;
             for (int j=1; j<bays; j++)
             {
@@ -217,11 +239,11 @@ namespace EchoIslands
                     for (int sz=-1; sz<=1; sz+=2)
                     {
                         float x=sx*3.47f, z=sz*3.47f;
-                        m.Block(x,MazeHeight*.5f,z,.74f,MazeHeight,.74f,.79f);
+                        m.Block(x,2.39f,z,.74f,3.22f,.74f,.79f);
                         m.Block(x,.34f,z,.91f,.68f,.91f,.91f);
-                        m.Block(x,.72f,z,.99f,.13f,.99f,1.24f);
+                        m.Block(x,.73f,z,.99f,.10f,.99f,1.24f);
                         m.Block(x,4.14f,z,1.05f,.28f,1.05f,1.22f);
-                        m.Block(x,4.78f,z,1.26f,1f,1.26f,.71f);
+                        m.Block(x,4.815f,z,1.26f,1.07f,1.26f,.71f);
                     }
                 cryptPiers = m.Finish("Пилоны крипты");
             }

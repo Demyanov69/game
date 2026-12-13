@@ -8,9 +8,9 @@ namespace EchoIslands
         public ToolController tools;
 
         int level = 1;
-        string notice, focus, timerText, clockText;
+        string notice, focus, timerText;
         float noticeUntil, nextFocus;
-        int shownSeconds = -1, shownPulse = int.MinValue;
+        int shownSeconds = -1;
         GUIStyle small, centered, timer;
 
         static readonly Color Warm = new(.99f,.76f,.46f);
@@ -73,15 +73,19 @@ namespace EchoIslands
 
         string LookHint()
         {
+            var runner = LevelFlow.Instance != null ? LevelFlow.Instance.Controller : null;
+            if (runner != null && runner.OnSpring) return "Трамплин  ·  прыгните с разбега и смените мир";
             var pad = GravityPad.Nearby;
             if (pad != null && !pad.Ready)
             {
-                if (level == 5) return tools != null && tools.clock ? "Q — запитать гравитационную печать" : "Для печати нужны часы";
+                if (level == 5) return "Дождитесь следующего удара часов";
                 return pad.requiredWorld == WorldKind.Dark ? "ЛКМ — перейти в тёмный мир" : "ЛКМ — перейти в светлый мир";
             }
 
             if (tools != null && tools.Aim(out var hit))
             {
+                var clock = hit.collider.GetComponentInParent<VaultClock>();
+                if (clock != null && !LevelFlow.Instance.ClockRunning) return "E или ЛКМ — запустить часы";
                 var pickup = hit.collider.GetComponentInParent<ToolPickup>();
                 if (pickup != null) return pickup.hint;
                 var pedestal = hit.collider.GetComponentInParent<StaffPedestal>();
@@ -116,6 +120,12 @@ namespace EchoIslands
         {
             var flow = LevelFlow.Instance;
             if (flow == null) return;
+            if (!flow.ClockRunning)
+            {
+                Panel(new Rect(width*.5f-115,16,230,38),Warm);
+                GUI.Label(new Rect(width*.5f-115,16,230,38),"Запустите часы у входа",centered);
+                return;
+            }
             int left = Mathf.CeilToInt(flow.Level5Remaining);
             if (left != shownSeconds)
             {
@@ -124,21 +134,12 @@ namespace EchoIslands
             }
 
             float x = (width-148f)*.5f;
-            bool hasClock = tools != null && tools.clock;
-            float pulse = hasClock ? tools.ClockRemaining : 0f;
-            Panel(new Rect(x,16f,148f,hasClock ? 69f : 43f),left <= 30 ? new Color(1f,.36f,.26f) : accent);
+            Panel(new Rect(x,16f,148f,49f),left <= 30 ? new Color(1f,.36f,.26f) : accent);
             GUI.Label(new Rect(x,18f,148f,38f),timerText,timer);
-            if (!hasClock) return;
-
-            int tick = pulse > 0f ? Mathf.CeilToInt(pulse*10f) : tools.ClockCooldown > 0f ? -1 : 0;
-            if (tick != shownPulse)
-            {
-                shownPulse = tick;
-                clockText = tick > 0 ? $"{tick/10f:0.0} с" : tick == -1 ? "Пауза часов" : "Q — часы";
-            }
-            GUI.Label(new Rect(x,56f,148f,21f),clockText,small);
-            if (pulse > 0f)
-                Fill(new Rect(x+8f,79f,132f * Mathf.Clamp01(pulse/tools.clockDuration),3f),Cold);
+            float beat = flow.BeatRemaining;
+            Fill(new Rect(x+8f,56f,132f,4f),new Color(.14f,.15f,.19f));
+            Fill(new Rect(x+8f,56f,132f * beat / LevelFlow.BeatLength,4f),
+                beat <= 1.2f ? new Color(1f,.35f,.2f) : accent);
         }
 
         void OnGUI()

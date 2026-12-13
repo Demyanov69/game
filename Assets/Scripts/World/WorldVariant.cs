@@ -239,7 +239,12 @@ namespace EchoIslands
             if (lights != null && affectLights)
             {
                 for (int i = 0; i < lights.Length; i++)
-                    if (lights[i] != null) lights[i].enabled = show;
+                    if (lights[i] != null)
+                    {
+                        lights[i].enabled = show;
+                        if (originalLightIntensity.TryGetValue(lights[i], out float intensity))
+                            lights[i].intensity = intensity;
+                    }
             }
             if (particles != null && affectParticles)
             {
@@ -325,7 +330,7 @@ namespace EchoIslands
             for (int i = 0; i < renderers.Length; i++)
             {
                 var r = renderers[i];
-                if (r == null || fadeMaterials.ContainsKey(r)) continue;
+                if (r == null || r is ParticleSystemRenderer || fadeMaterials.ContainsKey(r)) continue;
                 var originals = r.sharedMaterials;
                 if (originals == null || originals.Length == 0) continue;
                 var clones = new Material[originals.Length];
@@ -354,6 +359,9 @@ namespace EchoIslands
 
         bool ConfigureTransparent(Material mat)
         {
+            // The energy shell already has its own fade. Replacing its shader
+            // would briefly obscure the particles inside the sphere.
+            if (mat.HasProperty("_PhaseVisibility")) return true;
             // Every asset material (including atlas shaders) is converted only DURING
             // the transition, then restored. The dither mask is opaque and depth-written:
             // it does not cause the typical transparent bridge sorting artifacts.
