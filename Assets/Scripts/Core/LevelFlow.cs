@@ -7,8 +7,10 @@ namespace EchoIslands
         public static LevelFlow Instance { get; private set; }
         public Transform player;
         public ToolController tools;
-        public GameObject[] levelRoots;
-        public Transform[] spawns;
+        public GameObject forestRoot;
+        public Transform forestSpawn;
+        Transform activeSpawn;
+        GameObject ActiveRoot => current == 1 ? forestRoot : generatedDungeon;
         public int current = 1;
 
         public const float FinalTime = 240f;
@@ -36,6 +38,7 @@ namespace EchoIslands
         DungeonVisibility visibility;
         PortalFrame levelPortal;
         Orb levelOrb;
+        public Orb CarriedOrb => levelOrb != null && levelOrb.carried ? levelOrb : null;
         Camera playCamera;
         GameHUD hud;
         float lastDeath = -10f;
@@ -50,10 +53,7 @@ namespace EchoIslands
         {
             Instance = this;
             Application.targetFrameRate = 60;
-            if (levelRoots == null || levelRoots.Length < 5) System.Array.Resize(ref levelRoots,5);
-            if (spawns == null || spawns.Length < 5) System.Array.Resize(ref spawns,5);
             Controller = player != null ? player.GetComponent<FirstPersonController>() : null;
-            LevelOneSceneRepair.EnsureInstalled();
         }
 
         void Start()
@@ -66,8 +66,6 @@ namespace EchoIslands
                 playCamera.allowMSAA = false;
                 playCamera.farClipPlane = 115f;
             }
-            for (int i=1; i<levelRoots.Length; i++)
-                if (levelRoots[i] != null) levelRoots[i].SetActive(false);
         }
 
         void Update()
@@ -106,7 +104,7 @@ namespace EchoIslands
         {
             if (!HasBegun || finished || Time.time - lastDeath < .25f) return;
             lastDeath = Time.time;
-            MovePlayer(checkpoint != null ? checkpoint.checkpoint : spawns[current-1]);
+            MovePlayer(checkpoint != null ? checkpoint.checkpoint : activeSpawn);
             if (WorldState.Instance != null) WorldState.Instance.SnapTo(ClockRunning ? BeatWorld : WorldKind.Light);
             if (hud != null) hud.Notify("Возрождение у контрольной точки",2.2f);
         }
@@ -123,7 +121,7 @@ namespace EchoIslands
         public void SaveCurrent()
         {
             if (!HasBegun || player == null || finished) return;
-            Transform anchor = checkpoint != null ? checkpoint.checkpoint : spawns[current-1];
+            Transform anchor = checkpoint != null ? checkpoint.checkpoint : activeSpawn;
             bool carriedOrb = levelOrb != null && levelOrb.carried;
             GameProgress.Save(current,anchor != null ? anchor.position : player.position,
                 tools != null && tools.staff,ClockRunning,
@@ -141,12 +139,11 @@ namespace EchoIslands
                 generatedDungeon = null;
                 visibility = null;
             }
-            foreach (var orb in FindObjectsByType<Orb>(FindObjectsInactive.Include,FindObjectsSortMode.None))
-                if (orb != null && orb.carried)
-                {
-                    orb.gameObject.SetActive(false);
-                    Destroy(orb.gameObject);
-                }
+            if (levelOrb != null && levelOrb.carried)
+            {
+                levelOrb.gameObject.SetActive(false);
+                Destroy(levelOrb.gameObject);
+            }
 
             current = Mathf.Clamp(level,1,5);
             if (Controller != null) Controller.SetDungeonMovement(current > 1);
@@ -163,27 +160,26 @@ namespace EchoIslands
             var world = WorldState.Instance;
             if (world != null)
             {
-                world.debugToggleEnabled = false;
                 world.transitionDuration = current == 1 ? .9f : current == 4 ? .63f : .52f;
                 world.SnapTo(WorldKind.Light);
             }
 
-            if (current > 1)
+            forestRoot.SetActive(current == 1);
+            if (current == 1)
+                activeSpawn = forestSpawn;
+            else
             {
-                generatedDungeon = DungeonCampaignBuilder.Build(current,player,out var spawn);
+                generatedDungeon = DungeonCampaignBuilder.Build(current,player,out activeSpawn);
                 visibility = generatedDungeon.GetComponent<DungeonVisibility>();
-                levelRoots[current-1] = generatedDungeon;
-                spawns[current-1] = spawn;
+                generatedDungeon.SetActive(true);
             }
 
-            for (int i=0; i<levelRoots.Length; i++)
-                if (levelRoots[i] != null) levelRoots[i].SetActive(i == current-1);
-            var root = levelRoots[current-1];
+            var root = ActiveRoot;
             levelPortal = root != null ? root.GetComponentInChildren<PortalFrame>(true) : null;
             levelOrb = root != null ? root.GetComponentInChildren<Orb>(true) : null;
-            MovePlayer(spawns[current-1]);
+            MovePlayer(activeSpawn);
 
-            if (tools != null && current >= 2 && current <= 4) tools.Give(ToolKind.Staff);
+            if (tools != null && current >= 2 && current <= 4) tools.GiveStaff();
             if (current == 5) vaultClock = root.GetComponentInChildren<VaultClock>(true);
 
             if (hud == null) hud = FindAnyObjectByType<GameHUD>();
@@ -204,7 +200,7 @@ namespace EchoIslands
                 return;
             }
 
-            var root = levelRoots[current-1];
+            var root = ActiveRoot;
             if (root == null) return;
             if (GameProgress.SavedCheckpoint > 0)
             {
@@ -217,14 +213,14 @@ namespace EchoIslands
                     }
             }
             else if (current == 1 && !GameProgress.HasCheckpointFormat)
-                MovePlayer(GameProgress.SavedPosition,spawns[0] != null ? spawns[0].rotation : Quaternion.identity);
+                MovePlayer(GameProgress.SavedPosition,forestSpawn != null ? forestSpawn.rotation : Quaternion.identity);
 
             if (tools != null)
             {
-                if (current != 5 && GameProgress.SavedStaff && !tools.staff) tools.Give(ToolKind.Staff);
+                if (current != 5 && GameProgress.SavedStaff && !tools.staff) tools.GiveStaff();
                 if (current == 4 && GameProgress.SavedDepositedStaff) tools.RemoveStaff();
-                foreach (var pickup in root.GetComponentsInChildren<ToolPickup>(true))
-                    if (pickup.kind == ToolKind.Staff && tools.staff)
+                if (tools.staff && current == 1)
+                    foreach (var pickup in root.GetComponentsInChildren<ToolPickup>(true))
                         pickup.gameObject.SetActive(false);
             }
 
@@ -247,7 +243,7 @@ namespace EchoIslands
                 WorldState.Instance.SnapTo(ClockRunning ? BeatWorld : GameProgress.SavedDepositedStaff ? WorldKind.Light : GameProgress.SavedWorld);
         }
 
-        public void CompleteLevel(int next, Transform spawnOverride)
+        public void CompleteLevel(int next)
         {
             if (finished || current == 5 && !ClockRunning) return;
             if (next > 5)

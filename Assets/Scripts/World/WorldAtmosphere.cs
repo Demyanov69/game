@@ -148,15 +148,6 @@ namespace EchoIslands
                         new Color(0.011f, 0.020f, 0.038f),
                         blend));
             }
-
-            Shader.SetGlobalColor("_EchoLightPalette", Color.Lerp(
-                new Color(0.84f, 0.86f, 0.94f, 1f),
-                new Color(0.90f, 0.98f, 0.98f, 1f),
-                0.18f + blend * 0.08f));
-            Shader.SetGlobalColor("_EchoDarkPalette", Color.Lerp(
-                new Color(0.01f, 0.012f, 0.012f, 1f),
-                new Color(0.02f, 0.45f, 0.40f, 1f),
-                blend));
         }
 
         void OnDestroy()

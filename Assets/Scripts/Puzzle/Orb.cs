@@ -12,7 +12,6 @@ namespace EchoIslands
         public float carryBob = 0.025f;
         public float carrySpin = 45f;
 
-        WorldObject presence;
         WorldVariant variant;
         Collider[] colliders;
         Transform hold;
@@ -24,14 +23,13 @@ namespace EchoIslands
 
         void Awake()
         {
-            presence = GetComponent<WorldObject>();
             variant = GetComponent<WorldVariant>();
             colliders = GetComponentsInChildren<Collider>(true);
         }
 
         void Start()
         {
-            EchoVisualOverhaul.ReskinOrb(this);
+            PortalAndOrbVisuals.CreateOrb(transform);
             variant = GetComponent<WorldVariant>();
             if (variant != null && !carried) variant.Refresh();
         }
@@ -57,11 +55,7 @@ namespace EchoIslands
 
             if (variant != null) variant.enabled = false;
             foreach (var mesh in GetComponentsInChildren<MeshRenderer>(true))
-                if (mesh != null && mesh.gameObject.name != "LuminousHeart" &&
-                    mesh.gameObject.name != "GlassAura") mesh.enabled = false;
-            foreach (var mesh in GetComponentsInChildren<MeshRenderer>(true))
-                if (mesh != null && (mesh.gameObject.name == "LuminousHeart" ||
-                    mesh.gameObject.name == "GlassAura")) mesh.enabled = true;
+                mesh.enabled = true;
             foreach (var ps in GetComponentsInChildren<ParticleSystem>(true))
             {
                 if (ps == null) continue;
@@ -71,16 +65,6 @@ namespace EchoIslands
             }
             foreach (var glow in GetComponentsInChildren<Light>(true))
                 if (glow != null) glow.enabled = true;
-            if (presence != null)
-            {
-                presence.enabled = false;
-                if (presence.renderers == null || presence.renderers.Length == 0)
-                    presence.renderers = GetComponentsInChildren<Renderer>(true);
-                foreach (var r in presence.renderers)
-                    if (r != null && (r is ParticleSystemRenderer ||
-                        r.gameObject.name == "LuminousHeart" || r.gameObject.name == "GlassAura"))
-                        r.enabled = true;
-            }
             if (colliders == null) colliders = GetComponentsInChildren<Collider>(true);
             for (int i = 0; i < colliders.Length; i++)
                 if (colliders[i] != null) colliders[i].enabled = false;
@@ -137,7 +121,6 @@ namespace EchoIslands
         IEnumerator PlaceRoutine(Transform socket, Action onArrived)
         {
             animating = true;
-            Transform oldParent = transform.parent;
             Vector3 startWorld = transform.position;
             Quaternion startWorldRot = transform.rotation;
             Vector3 startScale = transform.lossyScale;
@@ -157,7 +140,7 @@ namespace EchoIslands
                 yield return null;
             }
 
-                        transform.SetParent(socket, false);
+            transform.SetParent(socket, false);
             transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;
             transform.localScale = Vector3.one * 0.82f;

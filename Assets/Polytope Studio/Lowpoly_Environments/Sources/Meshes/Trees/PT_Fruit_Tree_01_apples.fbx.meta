@@ -3,17 +3,7 @@ guid: fb0559a36ae9650449b6e3c26d5076a5
 ModelImporter:
   serializedVersion: 19301
   internalIDToNameTable: []
-  externalObjects:
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: PT_Marigold_mat
-    second: {fileID: 2100000, guid: 63bd89f134a14e74da9033ca6a7376d6, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
-      name: PT_Mushrooms_mat
-    second: {fileID: 2100000, guid: 113dc0ecbc99fa94ca16546abc92f972, type: 2}
+  externalObjects: {}
   materials:
     materialImportMode: 1
     materialName: 1

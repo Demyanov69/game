@@ -15,13 +15,10 @@ namespace EchoIslands
         float energyLevel;
         float time;
 
-        void Awake()
+        public void Initialize(Renderer membrane)
         {
+            energy = membrane;
             block = new MaterialPropertyBlock();
-            EnsureLights();
-        }
-        void EnsureLights()
-        {
             lights = new Light[3];
             var locations = new[]
             {
@@ -31,36 +28,24 @@ namespace EchoIslands
             };
             for(int i=0;i<lights.Length;i++)
             {
-                string name="AuroraLight_"+i;
-                var child=transform.Find(name);
-                if(child==null)
-                {
-                    var obj=new GameObject(name);
-                    child=obj.transform;
-                    child.SetParent(transform,false);
-                }
+                var child = new GameObject("AuroraLight_"+i).transform;
+                child.SetParent(transform,false);
                 child.localPosition=locations[i];
-                lights[i]=child.GetComponent<Light>();
-                if(lights[i]==null)lights[i]=child.gameObject.AddComponent<Light>();
+                lights[i]=child.gameObject.AddComponent<Light>();
                 lights[i].type=LightType.Point;
                 lights[i].range=7.2f;
                 lights[i].color=new Color(.26f,1f,.86f);
                 lights[i].shadows=LightShadows.None;
             }
+            Render();
         }
+
         void LateUpdate()
         {
             if (!active && energyLevel <= 0f) return;
             time+=Time.deltaTime;
             float target=active?1f:0f;
             energyLevel=Mathf.MoveTowards(energyLevel,target,Time.deltaTime/Mathf.Max(.1f,activationDuration));
-            Render();
-        }
-        public void SetPortalState(bool newState)
-        {
-            active=newState;
-            energyLevel=newState?1f:0f;
-            time=0f;
             Render();
         }
         public void PlayActivation()
@@ -72,11 +57,6 @@ namespace EchoIslands
         }
         void Render()
         {
-            if(energy==null)
-            {
-                var surface=transform.Find("RiftTear");
-                if(surface!=null)energy=surface.GetComponent<Renderer>();
-            }
             if(energy!=null)
             {
                 energy.enabled=active;

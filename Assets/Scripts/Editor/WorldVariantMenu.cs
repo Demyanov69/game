@@ -6,21 +6,13 @@ namespace EchoIslands.EditorTools
 {
     public static class WorldVariantMenu
     {
-
         [MenuItem("Echo Islands/Уровень 1/Открыть Main (L1)")]
         static void OpenMain()
         {
+            if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Scenes/Main.unity");
             if (scene.IsValid())
-                Selection.activeGameObject = GameObject.Find("Level_1_Environment_Free");
-        }
-
-        [MenuItem("Echo Islands/Уровень 1/Открыть Environment Free L1")]
-        static void OpenLevel1()
-        {
-            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene("Assets/Polytope Studio/Lowpoly_Demos/Environment_Free/Environment_Free_L1.unity");
-            if (scene.IsValid())
-                Selection.activeGameObject = GameObject.Find("Echo_L1_SystemRoot");
+                Selection.activeGameObject = GameObject.Find("Level_1");
         }
 
         [MenuItem("Echo Islands/Мир/Выбранное: Свет")]

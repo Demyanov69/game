@@ -42,12 +42,12 @@ namespace EchoIslands
         static void PrepareNearbyTrees()
         {
             var flow = LevelFlow.Instance;
-            if (flow == null || flow.levelRoots[0] == null) return;
+            if (flow == null || flow.forestRoot == null) return;
             var pine = Resources.Load<GameObject>("EchoL1/PT_Pine_Tree_03_dead");
             var fruit = Resources.Load<GameObject>("EchoL1/PT_Fruit_Tree_01_dead");
             var shrub = Resources.Load<GameObject>("EchoL1/PT_Generic_Shrub_01_dead");
-            var course = flow.spawns[0] != null ? flow.spawns[0].position + Vector3.right * 13f : Vector3.zero;
-            foreach (var tree in flow.levelRoots[0].GetComponentsInChildren<Transform>())
+            var course = flow.forestSpawn != null ? flow.forestSpawn.position + Vector3.right * 13f : Vector3.zero;
+            foreach (var tree in flow.forestRoot.GetComponentsInChildren<Transform>())
             {
                 Vector3 offset = tree.position - course;
                 if (offset.x*offset.x + offset.z*offset.z > 42f*42f) continue;

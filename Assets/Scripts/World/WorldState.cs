@@ -15,28 +15,18 @@ namespace EchoIslands
         public static WorldState Instance { get; private set; }
 
         [Range(0f, 1f)] public float blend;
-        [Tooltip("Legacy field kept for compatibility with older scenes.")]
-        public float blendSpeed = 1.6f;
         [Min(0.2f)] public float transitionDuration = 0.90f;
         [Min(5f)] public float transitionRadius = 70f;
-
-        [Header("Temporary debug control")]
-        public bool debugToggleEnabled = true;
-        public KeyCode debugToggleKey = KeyCode.T;
 
         public WorldKind Current => blend >= 0.5f ? WorldKind.Dark : WorldKind.Light;
         public WorldKind Target { get; private set; } = WorldKind.Light;
         public bool IsTransitioning { get; private set; }
         public float TransitionProgress { get; private set; } = 1f;
         public Vector3 TransitionOrigin { get; private set; }
-        public float TransitionStartTime { get; private set; }
 
         float transitionStartBlend;
         float transitionTargetBlend;
         float transitionElapsed;
-
-        readonly Vector4[] masks = new Vector4[4];
-        readonly float[] targets = new float[4];
 
         public event Action<WorldKind> TransitionStarted;
         public event Action<WorldKind> Changed;
@@ -56,15 +46,11 @@ namespace EchoIslands
             transitionTargetBlend = blend;
             Target = blend >= 0.5f ? WorldKind.Dark : WorldKind.Light;
             EnsureVisualSystems();
-            PushMasks();
             PushShader();
         }
 
         void Update()
         {
-            if (debugToggleEnabled && Input.GetKeyDown(debugToggleKey))
-                Toggle();
-
             if (!IsTransitioning || Time.deltaTime <= 0f) return;
 
             transitionElapsed += Time.deltaTime;
@@ -99,7 +85,6 @@ namespace EchoIslands
             Target = kind;
             IsTransitioning = true;
             TransitionOrigin = ResolveTransitionOrigin();
-            TransitionStartTime = Time.time;
             TransitionStarted?.Invoke(kind);
             PushShader();
         }
@@ -148,49 +133,8 @@ namespace EchoIslands
                 gameObject.AddComponent<WorldAmbientVFX>();
         }
 
-        public int AllocMask()
-        {
-            for (int i = 0; i < 4; i++)
-                if (masks[i].w <= 0.01f) return i;
-            return -1;
-        }
-
-        public void SetMask(int slot, Vector3 center, float radius, float targetBlend)
-        {
-            if (slot < 0 || slot > 3) return;
-            masks[slot] = new Vector4(center.x, center.y, center.z, Mathf.Max(0f, radius));
-            targets[slot] = Mathf.Clamp01(targetBlend);
-            PushMasks();
-        }
-
-        public void ClearMask(int slot)
-        {
-            if (slot < 0 || slot > 3) return;
-            masks[slot] = Vector4.zero;
-            targets[slot] = 0f;
-            PushMasks();
-        }
-
-        public float BlendAt(Vector3 worldPos)
-        {
-            float b = blend;
-            for (int i = 0; i < 4; i++)
-            {
-                float radius = masks[i].w;
-                if (radius <= 0.01f) continue;
-                float d = Vector3.Distance(worldPos, new Vector3(masks[i].x, masks[i].y, masks[i].z));
-                float influence = Mathf.Clamp01(1f - d / radius);
-                influence *= influence;
-                b = Mathf.Lerp(b, targets[i], influence);
-            }
-            return Mathf.Clamp01(b);
-        }
-
-        public bool IsReal(WorldKind home, Vector3 worldPos)
-        {
-            float b = BlendAt(worldPos);
-            return home == WorldKind.Dark ? b >= 0.55f : b <= 0.45f;
-        }
+        public bool IsReal(WorldKind home) =>
+            home == WorldKind.Dark ? blend >= .55f : blend <= .45f;
 
         public float GetTransitionWave(float worldDistance, float width)
         {
@@ -204,21 +148,10 @@ namespace EchoIslands
         void PushShader()
         {
             Shader.SetGlobalFloat("_EchoWorldBlend", blend);
-            Shader.SetGlobalVector("_EchoWorld", new Vector4(blend, 0, 0, 0));
             Shader.SetGlobalFloat("_EchoTransitionProgress", TransitionProgress);
             Shader.SetGlobalVector("_EchoTransitionOrigin", new Vector4(TransitionOrigin.x, TransitionOrigin.y, TransitionOrigin.z, 1f));
-            Shader.SetGlobalFloat("_EchoTransitionRadius", transitionRadius);
             Shader.SetGlobalFloat("_EchoTransitionDirection", Target == WorldKind.Dark ? 1f : -1f);
             Shader.SetGlobalFloat("_EchoTransitionPulse", IsTransitioning ? Mathf.Sin(TransitionProgress * Mathf.PI) : 0f);
-        }
-
-        void PushMasks()
-        {
-            Shader.SetGlobalVector("_EchoMask0", masks[0]);
-            Shader.SetGlobalVector("_EchoMask1", masks[1]);
-            Shader.SetGlobalVector("_EchoMask2", masks[2]);
-            Shader.SetGlobalVector("_EchoMask3", masks[3]);
-            Shader.SetGlobalVector("_EchoMaskTarget", new Vector4(targets[0], targets[1], targets[2], targets[3]));
         }
 
         void OnDestroy()

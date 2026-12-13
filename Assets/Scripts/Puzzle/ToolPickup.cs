@@ -1,36 +1,24 @@
-using System;
 using System.Collections;
 using UnityEngine;
 
 namespace EchoIslands
 {
-    public enum ToolKind
-    {
-        Staff,
-        Flashlight,
-        Clock
-    }
-
     public class ToolPickup : MonoBehaviour
     {
-        public static event Action<ToolKind> Picked;
-        public ToolKind kind = ToolKind.Staff;
         public string hint = "Посох";
         public float pickupDuration = 0.42f;
         public bool animatePickup = true;
 
         bool busy;
         Collider[] cachedColliders;
-        Renderer[] cachedRenderers;
         Vector3 baseScale;
         Vector3 baseLocalPosition;
         float idleTime;
 
         void Awake()
         {
-            if (kind == ToolKind.Staff) StaffSurface.Apply(gameObject);
+            StaffSurface.Apply(gameObject);
             cachedColliders = GetComponentsInChildren<Collider>(true);
-            cachedRenderers = GetComponentsInChildren<Renderer>(true);
             baseScale = transform.localScale;
             baseLocalPosition = transform.localPosition;
         }
@@ -47,7 +35,7 @@ namespace EchoIslands
         public void Take(ToolController tools)
         {
             if (busy || tools == null) return;
-            if (kind == ToolKind.Staff && tools.staff)
+            if (tools.staff)
             {
                 gameObject.SetActive(false);
                 return;
@@ -61,18 +49,18 @@ namespace EchoIslands
                 StartCoroutine(PickupRoutine(tools));
             else
             {
-                tools.Give(kind);
+                tools.GiveStaff();
                 FinishPickup();
             }
         }
 
         IEnumerator PickupRoutine(ToolController tools)
         {
-            Transform hold = tools.maskOrigin;
+            Transform hold = tools.aimOrigin;
             if (hold == null && Camera.main != null) hold = Camera.main.transform;
             if (hold == null)
             {
-                tools.Give(kind);
+                tools.GiveStaff();
                 FinishPickup();
                 yield break;
             }
@@ -101,13 +89,12 @@ namespace EchoIslands
 
             SpawnPickupBurst(hold.position);
             SpawnExternalPickupFX(hold.position);
-            tools.Give(kind);
+            tools.GiveStaff();
             FinishPickup();
         }
 
         void FinishPickup()
         {
-            Picked?.Invoke(kind);
             if (LevelFlow.Instance != null) LevelFlow.Instance.SaveCurrent();
             Destroy(gameObject);
         }

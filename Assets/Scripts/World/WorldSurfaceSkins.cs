@@ -47,7 +47,7 @@ namespace EchoIslands
             if (!dungeon)
             {
                 var flow = LevelFlow.Instance;
-                var forestRoot = flow != null ? flow.levelRoots[0] : null;
+                var forestRoot = flow != null ? flow.forestRoot : null;
                 var renderers = forestRoot != null ? forestRoot.GetComponentsInChildren<MeshRenderer>(true) :
                     FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None);
                 foreach (var renderer in renderers) Bind(renderer);

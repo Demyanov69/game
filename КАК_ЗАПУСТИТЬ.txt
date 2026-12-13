@@ -1,9 +1,12 @@
 Echo Islands
 
-Распакуйте архив. В Unity Hub добавьте папку, в которой лежат Assets,
-Packages и ProjectSettings. Откройте проект в Unity 6000.3.0f1.
+Распакуйте архив в пустую папку. В Unity Hub добавьте каталог с папками
+Assets, Packages и ProjectSettings. Используйте Unity 6000.3.0f1.
 Дождитесь импорта, откройте Assets/Scenes/Main.unity и нажмите Play.
-Подземелья строятся при запуске соответствующей главы.
+Main — единственная сцена. Рельеф и ограда сада лежат в Assets/Forest.
+Подземелья строятся при запуске соответствующей главы. В Assets/Scripts/Core
+списки залов находятся в DungeonCampaignBuilder.cs, маршруты паркура в
+DungeonRoutes.cs, а схема лабиринта в DungeonMaze.cs.
 
 Управление
 

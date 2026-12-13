@@ -5,28 +5,17 @@ namespace EchoIslands
     public class ToolController : MonoBehaviour
     {
         public bool staff;
-        public bool flashlight;
-
-        public float flashlightRadius = 4.5f;
         public float useDistance = 3.2f;
-
-        public Transform maskOrigin;
-
-        int flashSlot = -1;
+        public Transform aimOrigin;
         GameObject heldStaffVisual;
-        GameObject heldFlashlightVisual;
 
         void Update()
         {
-            // Restore held models even when a saved tool is granted before the camera
-            // has finished initializing. All tool models use right-hand camera space.
-            RefreshHeldTool();
+            if (staff && heldStaffVisual == null) AttachHeldStaff();
             if (WorldState.Instance == null || Time.timeScale <= 0f) return;
 
             if (staff && Input.GetMouseButtonDown(0))
                 WorldState.Instance.Toggle();
-
-            UpdateFlashlight();
 
             if (Input.GetKeyDown(KeyCode.E)) TryUse();
             else if (!staff && Input.GetMouseButtonDown(0) && Aim(out var hit))
@@ -36,30 +25,10 @@ namespace EchoIslands
             }
         }
 
-        void UpdateFlashlight()
-        {
-            bool held = flashlight && Input.GetMouseButton(1);
-            if (!held)
-            {
-                if (flashSlot >= 0)
-                {
-                    WorldState.Instance.ClearMask(flashSlot);
-                    flashSlot = -1;
-                }
-                return;
-            }
-
-            if (flashSlot < 0) flashSlot = WorldState.Instance.AllocMask();
-            if (flashSlot < 0) return;
-            Vector3 origin = maskOrigin != null ? maskOrigin.position : transform.position + Vector3.up * 1.4f;
-            float opposite = WorldState.Instance.Target == WorldKind.Dark ? 0f : 1f;
-            WorldState.Instance.SetMask(flashSlot, origin, flashlightRadius, opposite);
-        }
-
         public bool Aim(out RaycastHit hit)
         {
-            Vector3 origin = maskOrigin != null ? maskOrigin.position : transform.position + transform.up*1.5f;
-            Vector3 dir = maskOrigin != null ? maskOrigin.forward : transform.forward;
+            Vector3 origin = aimOrigin != null ? aimOrigin.position : transform.position + transform.up*1.5f;
+            Vector3 dir = aimOrigin != null ? aimOrigin.forward : transform.forward;
             return Physics.Raycast(origin,dir,out hit,useDistance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide);
         }
 
@@ -85,7 +54,7 @@ namespace EchoIslands
             }
 
             var orb = hit.collider.GetComponentInParent<Orb>();
-            if (orb != null && !orb.carried && WorldState.Instance.IsReal(orb.home, orb.transform.position))
+            if (orb != null && !orb.carried && WorldState.Instance.IsReal(orb.home))
             {
                 var cam = Camera.main;
                 if (cam != null)
@@ -96,80 +65,31 @@ namespace EchoIslands
                 return;
             }
 
-            var beacon = hit.collider.GetComponentInParent<Beacon>();
-            if (beacon != null)
-            {
-                beacon.Toggle();
-                return;
-            }
-
             var portal = hit.collider.GetComponentInParent<PortalFrame>();
-            if (portal != null)
-            {
-                portal.TryInsertHeld();
-                return;
-            }
-
-            var socket = hit.collider.GetComponentInParent<OrbSocket>();
-            if (socket != null)
-            {
-                if (socket.targetPortal != null) socket.targetPortal.TryInsertHeld();
-                else socket.TryInsertHeld();
-            }
+            if (portal != null) portal.TryInsertHeld();
         }
 
         public bool RemoveStaff()
         {
             if (!staff) return false;
-            staff = false;
-            if (heldStaffVisual != null)
-            {
-                heldStaffVisual.SetActive(false);
-                Destroy(heldStaffVisual);
-                heldStaffVisual = null;
-            }
+            ClearTools();
             if (WorldState.Instance != null) WorldState.Instance.SetWorld(WorldKind.Light);
             return true;
         }
 
         public void ClearTools()
         {
-            if (heldStaffVisual != null)
-            {
-                Destroy(heldStaffVisual);
-                heldStaffVisual = null;
-            }
-
-            if (heldFlashlightVisual != null) Destroy(heldFlashlightVisual);
-            heldFlashlightVisual = null;
-
             staff = false;
-            flashlight = false;
-            if (flashSlot >= 0 && WorldState.Instance != null)
-                WorldState.Instance.ClearMask(flashSlot);
-            flashSlot = -1;
+            if (heldStaffVisual == null) return;
+            heldStaffVisual.SetActive(false);
+            Destroy(heldStaffVisual);
+            heldStaffVisual = null;
         }
 
-        public void Give(ToolKind kind)
+        public void GiveStaff()
         {
-            if (kind == ToolKind.Staff)
-            {
-                staff = true;
-                AttachHeldStaff();
-            }
-            if (kind == ToolKind.Flashlight) flashlight = true;
-            RefreshHeldTool();
-        }
-
-        void RefreshHeldTool()
-        {
-            // The aether orb is owned separately by Orb, on negative local X.
-            if (staff && heldStaffVisual == null) AttachHeldStaff();
-            if (!staff && flashlight && heldFlashlightVisual == null)
-                AttachHeldFlashlight();
-
-            if (heldStaffVisual != null) heldStaffVisual.SetActive(staff);
-            if (heldFlashlightVisual != null) heldFlashlightVisual.SetActive(!staff && flashlight);
+            staff = true;
+            AttachHeldStaff();
         }
 
         void AttachHeldStaff()
@@ -194,24 +114,5 @@ namespace EchoIslands
             for (int i = 0; i < rigidbodies.Length; i++)
                 if (rigidbodies[i] != null) rigidbodies[i].isKinematic = true;
         }
-        void AttachHeldFlashlight()
-        {
-            var cam = Camera.main;
-            if (cam == null) return;
-            // Reuse the original dungeon torch model, with its own materials.
-            var prefab = Resources.Load<GameObject>("EchoDungeon/Torch");
-            if (prefab == null) return;
-            heldFlashlightVisual = Instantiate(prefab, cam.transform);
-            heldFlashlightVisual.name = "HeldTorch_RightHand";
-            var t = heldFlashlightVisual.transform;
-            t.localPosition = new Vector3(.44f, -.46f, .72f);
-            t.localRotation = Quaternion.Euler(16f, -24f, -14f);
-            t.localScale = Vector3.one * .27f;
-            foreach (var c in heldFlashlightVisual.GetComponentsInChildren<Collider>(true))
-                if (c != null) c.enabled = false;
-            foreach (var r in heldFlashlightVisual.GetComponentsInChildren<Rigidbody>(true))
-                if (r != null) { r.isKinematic = true; r.useGravity = false; }
-        }
-
     }
 }

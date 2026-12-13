@@ -91,7 +91,7 @@ namespace EchoIslands
                 var pedestal = hit.collider.GetComponentInParent<StaffPedestal>();
                 if (pedestal != null) return pedestal.Hint;
                 var orb = hit.collider.GetComponentInParent<Orb>();
-                if (orb != null && !orb.carried && (WorldState.Instance == null || WorldState.Instance.IsReal(orb.home,orb.transform.position)))
+                if (orb != null && !orb.carried && (WorldState.Instance == null || WorldState.Instance.IsReal(orb.home)))
                     return "E — забрать сферу";
 
                 var portal = hit.collider.GetComponentInParent<PortalFrame>();
