@@ -25,6 +25,9 @@ namespace EchoIslands
         public float darkDirectionalIntensity = 0.78f;
         public float darkFogDensity = 0.0053f;
 
+        Camera view;
+        CameraClearFlags forestClear;
+        Color forestBackground;
         Light[] directionalLights;
         Material skyboxInstance;
         bool hasSkybox;
@@ -43,6 +46,12 @@ namespace EchoIslands
 
         void Awake()
         {
+            view = Camera.main;
+            if (view != null)
+            {
+                forestClear = view.clearFlags;
+                forestBackground = view.backgroundColor;
+            }
             originalFog = RenderSettings.fog;
             originalFogMode = RenderSettings.fogMode;
             originalAmbientMode = RenderSettings.ambientMode;
@@ -100,6 +109,13 @@ namespace EchoIslands
             RenderSettings.fogMode = dungeon ? FogMode.ExponentialSquared : originalFogMode;
             RenderSettings.ambientMode = dungeon ? UnityEngine.Rendering.AmbientMode.Trilight : originalAmbientMode;
             RenderSettings.fogColor = Color.Lerp(dungeon?new Color(.24f,.155f,.087f):lightFog,darkFog,blend);
+            // Long vaults extend beyond the short dungeon far plane.
+            // Make the end of the fog continuous instead of exposing the sky.
+            if (view != null && view.cullingMask != 0)
+            {
+                view.clearFlags = dungeon ? CameraClearFlags.SolidColor : forestClear;
+                view.backgroundColor = dungeon ? RenderSettings.fogColor : forestBackground;
+            }
             RenderSettings.fogDensity = dungeon ? Mathf.Lerp(.046f,.062f,blend) : Mathf.Lerp(lightFogDensity,darkFogDensity,blend);
             RenderSettings.ambientSkyColor = Color.Lerp(dungeon?new Color(.65f,.48f,.32f):lightAmbientSky,darkAmbientSky,blend);
             RenderSettings.ambientEquatorColor = Color.Lerp(dungeon?new Color(.51f,.37f,.25f):lightAmbientEquator,darkAmbientEquator,blend);

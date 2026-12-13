@@ -95,11 +95,13 @@ namespace EchoIslands
             }
             fading = true;
             bool shouldExistAtEnd = IsPresent(state.Target);
-            float fade = useTransitionWave
-                ? ComputeWaveFade(state, shouldExistAtEnd)
-                : Mathf.SmoothStep(0f, 1f, state.TransitionProgress);
-
-            if (!shouldExistAtEnd) fade = 1f - fade;
+            float fade;
+            if (useTransitionWave)
+            {
+                fade = ComputeWaveFade(state, shouldExistAtEnd);
+                if (!shouldExistAtEnd) fade = 1f - fade;
+            }
+            else fade = presence == WorldPresence.Dark ? state.blend : 1f - state.blend;
             targetFade = Mathf.Clamp01(fade);
 
             if (useSoftFade)

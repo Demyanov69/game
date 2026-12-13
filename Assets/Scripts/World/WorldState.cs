@@ -40,6 +40,8 @@ namespace EchoIslands
 
         public event Action<WorldKind> TransitionStarted;
         public event Action<WorldKind> Changed;
+        // Only active sectors subscribe. Sent while the blend moves, including reversals and snaps.
+        public event Action<float> BlendChanged;
 
         void Awake()
         {
@@ -69,24 +71,16 @@ namespace EchoIslands
             float duration = Mathf.Max(0.2f, transitionDuration);
             TransitionProgress = Mathf.Clamp01(transitionElapsed / duration);
             float eased = Smooth01(TransitionProgress);
-            float before = blend;
+            WorldKind before = Current;
             blend = Mathf.Lerp(transitionStartBlend, transitionTargetBlend, eased);
-
-            PushShader();
-
-            if (TransitionProgress >= 1f - 0.0001f)
+            if (TransitionProgress >= 1f)
             {
                 blend = transitionTargetBlend;
-                TransitionProgress = 1f;
                 IsTransitioning = false;
-                PushShader();
-                if ((before < 0.5f) != (blend < 0.5f))
-                    Changed?.Invoke(Current);
             }
-            else if ((before < 0.5f) != (blend < 0.5f))
-            {
-                Changed?.Invoke(Current);
-            }
+            PushShader();
+            BlendChanged?.Invoke(blend);
+            if (before != Current) Changed?.Invoke(Current);
         }
 
         public void SetWorld(WorldKind kind)
@@ -118,6 +112,7 @@ namespace EchoIslands
             TransitionProgress = 1f;
             IsTransitioning = false;
             PushShader();
+            BlendChanged?.Invoke(blend);
             Changed?.Invoke(world);
         }
 

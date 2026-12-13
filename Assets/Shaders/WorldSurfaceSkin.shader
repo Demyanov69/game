@@ -22,7 +22,7 @@ Shader "Echo/WorldSurfaceSkin"
         sampler2D _DarkTex;
         fixed4 _Color, _DarkTint;
         half _DarkTileScale, _DarkMix, _Glossiness;
-        float _EchoWorldBlend;
+        #include "EchoShift.cginc"
         struct Input
         {
             float2 uv_MainTex;
@@ -45,6 +45,7 @@ Shader "Echo/WorldSurfaceSkin"
                 fixed3 night = lerp(shadow, wear, saturate(_DarkMix)) * _DarkTint.rgb;
                 o.Albedo = lerp(original, night, world);
             }
+            o.Emission = EchoCrest(IN.worldPos);
             o.Alpha = 1;
         }
         ENDCG

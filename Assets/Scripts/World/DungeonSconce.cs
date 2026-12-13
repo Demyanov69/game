@@ -22,21 +22,20 @@ namespace EchoIslands
         void OnEnable()
         {
             state = WorldState.Instance;
-            if (state != null) state.Changed += Apply;
-            Apply(state != null ? state.Current : WorldKind.Light);
+            if (state != null) state.BlendChanged += Apply;
+            Apply(state != null ? state.blend : 0f);
         }
 
         void OnDisable()
         {
-            if (state != null) state.Changed -= Apply;
+            if (state != null) state.BlendChanged -= Apply;
         }
 
-        void Apply(WorldKind world)
+        void Apply(float blend)
         {
             if (lamp == null) return;
-            bool night = world == WorldKind.Dark;
-            lamp.color = night ? cursed : intact;
-            lamp.intensity = night ? intensity * .72f : intensity;
+            lamp.color = Color.Lerp(intact, cursed, blend);
+            lamp.intensity = intensity * (1f - .28f * blend);
         }
     }
 }

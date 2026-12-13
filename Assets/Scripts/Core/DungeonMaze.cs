@@ -99,6 +99,7 @@ namespace EchoIslands
 
             spawn = Empty(root,"StartSpawn",CellCenter(start) + Vector3.up*.12f);
             spawn.localRotation = Quaternion.LookRotation(MazeForward(plan.route[1]-start));
+            LavaBed(root,new Vector3(0f,-1.38f,(MazeSize-1)*Cell*.5f),MazeSize*Cell,MazeSize*Cell);
             Box(root,"Свод лабиринта",new Vector3(0f,MazeHeight+.28f,(MazeSize-1)*Cell*.5f),
                 new Vector3(MazeSize*Cell+.4f,.56f,MazeSize*Cell+.4f),stone);
 
@@ -114,7 +115,8 @@ namespace EchoIslands
 
                     bool trap = !mainRoute && degree == 1 && (x*7 + z*11)%5 == 1;
                     if (trap) MazeTrap(room,MazeForward(MazeDirections[entryDir]));
-                    else Box(room,"Пол катакомб",new Vector3(0f,-.30f,0f),new Vector3(Cell+.02f,.60f,Cell+.02f),floor);
+                    else GratedFloor(room,Cell,Cell,0f);
+                    CryptCorners(room);
 
                     for (int d=0; d<4; d++)
                     {
@@ -155,14 +157,17 @@ namespace EchoIslands
 
                     if ((x+z*2)%3 != 1 || mainRoute && routeIndex%5==0)
                     {
-                        var sconce = new Vector3(-2.55f,2.44f,-2.8f);
-                        Exhibit(room,"Torch_Wall",sconce,new Vector3(.38f,.86f,.48f));
+                        var sconce = new Vector3(-3.47f,2.28f,-2.86f);
+                        Exhibit(room,"Torch_Wall",sconce,new Vector3(.18f,1.01f,.47f));
                         Glow(room,"Масляный факел",sconce + Vector3.up*.43f,new Color(1f,.61f,.33f),2.65f,9.4f);
                     }
 
                     if (degree>=3)
-                        Exhibit(room,(x+z)%2==0?"Pillar":"Cauldron_Full",new Vector3(0f,.52f,0f),
-                            new Vector3(.65f,1.04f,.65f));
+                    {
+                        Exhibit(room,"Banner",new Vector3(3.47f,2.73f,2.96f),new Vector3(.92f,2.13f,.21f),180f);
+                        Exhibit(room,(x+z)%2==0?"Barrel_Closed":"Cauldron_Full",new Vector3(3.21f,.52f,2.34f),
+                            new Vector3(.97f,1.04f,.97f));
+                    }
                     if (!mainRoute && degree==1 && !trap)
                         Exhibit(room,"Skull",new Vector3(1.75f,.22f,1.6f),new Vector3(.54f,.43f,.55f));
                     if (cell==orbCell)
@@ -202,7 +207,7 @@ namespace EchoIslands
             var model = Exhibit(phased,secret?"Jail_Wall_broken":"Portcullis_Metal",new Vector3(0f,1.57f,0f),
                 new Vector3(opening,3.12f,.31f));
             var visuals = model == null ? Array.Empty<Renderer>() : model.GetComponentsInChildren<Renderer>(true);
-            phased.gameObject.AddComponent<DungeonPhase>().Configure(presence, collision, visuals);
+            phased.gameObject.AddComponent<DungeonPhase>().Configure(presence, collision, visuals, slidingGate: true);
 
             Decoration(door,"Руна закрытого мира",new Vector3(0f,3.41f,0f),
                 new Vector3(.66f,.20f,.86f),presence==WorldPresence.Light?gold:cyan);
@@ -214,7 +219,6 @@ namespace EchoIslands
             trap.localRotation = Quaternion.LookRotation(entry);
             Box(trap,"Безопасный край",new Vector3(0f,-.30f,2.60f),new Vector3(Cell+.02f,.60f,3.24f),floor);
             Box(trap,"Плита над ловушкой",new Vector3(0f,-.30f,-2.60f),new Vector3(Cell+.02f,.60f,3.24f),floor);
-            Hazard(Box(trap,"Расплав под полом",new Vector3(0f,-1.55f,0f),new Vector3(Cell,.34f,2.15f),lava));
             ForgeSpike(trap,new Vector3(-1.65f,0f,-1.20f),.82f);
             Exhibit(trap,"Skull",new Vector3(1.25f,.25f,1.61f),new Vector3(.62f,.50f,.68f));
             Glow(trap,"Красная трещина",new Vector3(0f,-.35f,0f),new Color(1f,.20f,.05f),2.4f,8f);

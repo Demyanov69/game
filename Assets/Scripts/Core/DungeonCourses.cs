@@ -6,8 +6,8 @@ namespace EchoIslands
     {
         static Material DeckMaterial(WorldPresence phase, Material neutral)
         {
-            if (phase == WorldPresence.Dark) return darkTile;
-            if (phase == WorldPresence.Light) return lightTile;
+            if (phase == WorldPresence.Dark) return neutral == ice ? moonIce : darkTile;
+            if (phase == WorldPresence.Light) return neutral == ice ? sunIce : lightTile;
             return neutral;
         }
 
@@ -37,18 +37,6 @@ namespace EchoIslands
 
         static void BuildParkour(Transform room, Course course, int index, bool timed)
         {
-            bool hot = course == Course.Forge || course == Course.Collapse || index % 5 == 2;
-            if (hot)
-            {
-                Hazard(Box(room,"Лава в основании шахты",new Vector3(0f,-3.15f,26.5f),
-                    new Vector3(11.4f,.28f,39.5f),lava));
-                Glow(room,"Отсвет расплава",new Vector3(0f,-1.1f,25f),new Color(1f,.31f,.12f),2.5f,18f);
-                for (int rib = 0; rib < 5; rib++)
-                    Decoration(room,"Остывшая корка",new Vector3(rib%2==0?2.6f:-2.4f,-3.0f,12f+rib*7f),
-                        new Vector3(3.2f,.16f,1.28f),stone).transform.localRotation = Quaternion.Euler(0f,31f+rib*12f,0f);
-            }
-            KillVolume(room,"Падение в шахту",new Vector3(0f,-4.7f,26.5f),new Vector3(13f,2.3f,48f));
-
             float[] lateral = course switch
             {
                 Course.Beams => new[] { 0f,-.65f,-.65f,.20f,.20f,.90f,.90f,0f,-.68f,-.68f,0f },
@@ -95,7 +83,7 @@ namespace EchoIslands
                     Exhibit(room,"Pillar",new Vector3(x,-2.05f,z),new Vector3(.62f,2.6f,.62f));
                 }
                 if (hasBlade)
-                    Blade(room,new Vector3(x,.69f,z), Quaternion.identity, 2.75f, 72f + index%6*12f);
+                    Blade(stage,room,new Vector3(x,.69f,z),Quaternion.identity,2.75f,72f+index%6*12f);
                 if (course == Course.Collapse && (i == 2 || i == 5 || i == 7 || i == 8))
                     FallingBlock(room,new Vector3(x + mirror*.65f,5.6f,z));
                 if (course == Course.Forge && (i == 1 || i == 5 || i == 7 || i == 10))
@@ -128,14 +116,15 @@ namespace EchoIslands
             mark.AddComponent<IcePatch>().surface = deck.GetComponent<Collider>();
         }
 
-        static void Blade(Transform room, Vector3 center, Quaternion rotation, float span, float speed)
+        static void Blade(GameObject stage, Transform room, Vector3 center, Quaternion rotation, float span, float speed)
         {
             var hub = Empty(room,"Ось лезвия",center);
             hub.localRotation = rotation;
             var beam = Box(hub,"Вращающееся лезвие",Vector3.zero,new Vector3(span,.19f,.32f),metal);
             Hazard(beam);
             hub.gameObject.AddComponent<SpinningDungeonHazard>().degreesPerSecond = speed;
-            Decoration(room,"Крепление лезвия",center,new Vector3(.35f,.36f,.35f),gold);
+            Decoration(hub,"Крепление лезвия",Vector3.zero,new Vector3(.35f,.36f,.35f),gold);
+            if (stage.TryGetComponent<DungeonPhase>(out var shift)) shift.AttachHazard(hub.gameObject);
         }
 
         static void FallingBlock(Transform room, Vector3 position)
@@ -177,20 +166,26 @@ namespace EchoIslands
             {
                 float z = stations[i];
                 Quaternion face = Quaternion.LookRotation(Vector3.forward,FaceUp(side));
-                bool icy = (index%5 == 2 || index%5 == 3) && i > 2 && i < 8;
+                // On the wall, leave the approach side clear throughout a full revolution.
+                bool spindle = i == 5 && index%4 == 1;
+                bool icy = !spindle && (index%5 == 2 || index%5 == 3) && i > 2 && i < 8;
                 WorldPresence phase = WorldPresence.Both;
                 if (i == 3 || i == 4 || i == 8) phase = WorldPresence.Dark;
                 if ((!timed && (i == 5 || i == 10)) || i == 7) phase = WorldPresence.Light;
                 float offset = i == 3 || i == 8 ? .54f : i == 4 || i == 7 ? -.54f : 0f;
                 Vector3 surface = FacePoint(side,z) + face * Vector3.right * offset;
                 bool isSeal = i == 2 || i == 9 || (i == 6 && first != second);
-                float width = isSeal ? 2.85f : i > 3 && index % 3 == 1 ? 1.35f : 2.15f;
-                float depth = isSeal ? 2.45f : icy ? 1.55f : 1.43f;
+                float width = spindle ? 3.8f : isSeal ? 2.85f : i > 3 && index % 3 == 1 ? 1.35f : 2.15f;
+                float depth = spindle ? 2.65f : isSeal ? 2.45f : icy ? 1.55f : 1.43f;
                 var step = Deck(room,"Плита на грани",surface,new Vector3(width,.45f,depth),phase,
                     icy ? ice : platformTile,face);
                 if (icy) AddIce(step);
-                if (i == 5 && index%4 == 1)
-                    Blade(room,surface + FaceUp(side)*.53f,face,1.35f,68f);
+                if (spindle)
+                {
+                    Vector3 hub = surface + face * new Vector3(.84f,.53f,0f);
+                    if (phase == WorldPresence.Light) step.GetComponent<MeshRenderer>().sharedMaterial = spindleTile;
+                    Blade(step,room,hub,face,1.60f,54f);
+                }
                 if (i == 5 && index%4 == 3)
                 {
                     var mover = step.AddComponent<MovingDungeonPlatform>();
@@ -202,14 +197,13 @@ namespace EchoIslands
 
                 var targetFace = Quaternion.LookRotation(Vector3.forward,FaceUp(next));
                 Deck(room,"Приёмная плита",FacePoint(next,z),new Vector3(2.85f,.45f,2.45f),
-                    WorldPresence.Both,floor,targetFace);
+                    WorldPresence.Both,platformTile,targetFace);
                 bool needsWorld = i == 2 || (i == 6 && !timed && index%2==1);
                 WorldKind world = i == 6 ? WorldKind.Light : WorldKind.Dark;
                 GravitySeal(room, side, next, z, needsWorld, world, (index+i)%3 != 0);
                 side = next;
             }
 
-            KillVolume(room,"Под храмом",new Vector3(0f,-2.28f,29.9f),new Vector3(13f,1.7f,45.5f));
             KillVolume(room,"Выше потолка",new Vector3(0f,10.45f,29.9f),new Vector3(13f,.72f,45.5f));
             KillVolume(room,"За левой гранью",new Vector3(-5.94f,4.2f,29.9f),new Vector3(.88f,12.2f,45.5f));
             KillVolume(room,"За правой гранью",new Vector3(5.94f,4.2f,29.9f),new Vector3(.88f,12.2f,45.5f));
@@ -229,8 +223,8 @@ namespace EchoIslands
             pad.landingPosition = room.TransformPoint(FacePoint(next,z) + FaceUp(next)*.08f);
             pad.landingUp = room.TransformDirection(FaceUp(next));
             pad.routeForward = room.forward;
-            var rune = !needsWorld || world == WorldKind.Dark ? cyan : gold;
-            Decoration(stamp,"Печать",new Vector3(0f,.029f,.12f),new Vector3(2.85f,.047f,1.74f),rune);
+            var rune = !needsWorld ? silver : world == WorldKind.Dark ? cyan : gold;
+            FittedMesh(stamp,SealArrows(),rune,new Vector3(0f,.012f,0f));
             if (barrier)
             {
                 Exhibit(stamp,"Dungeon_Custom_Border_Arched",new Vector3(0f,1.47f,.1f),new Vector3(3.94f,3.0f,.46f));
@@ -239,7 +233,8 @@ namespace EchoIslands
                         new Vector3(.083f,2.16f,.08f),rune);
             }
             Glow(stamp,"Свет печати",new Vector3(0f,1.26f,.15f),
-                world==WorldKind.Dark?new Color(.26f,.95f,.86f):new Color(1f,.58f,.18f),1.55f,5.0f);
+                !needsWorld ? new Color(.73f,.82f,1f) : world==WorldKind.Dark ?
+                    new Color(.26f,.95f,.86f) : new Color(1f,.58f,.18f),1.55f,5.0f);
         }
     }
 }

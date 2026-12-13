@@ -10,7 +10,7 @@ Shader "Hidden/Echo/TerrainBase"
         Tags { "RenderType"="Opaque" }
         CGPROGRAM
         #pragma target 3.0
-        #pragma surface surf Lambert vertex:SplatmapVert noforwardadd nolightmap
+        #pragma surface surf Lambert vertex:EchoTerrainVert noforwardadd nolightmap
         #pragma instancing_options assumeuniformscaling nomatrices nolightprobe nolightmap
         #pragma multi_compile_local_fragment __ _ALPHATEST_ON
         #define TERRAIN_BASE_PASS
@@ -24,6 +24,7 @@ Shader "Hidden/Echo/TerrainBase"
             ClipHoles(input.tc.xy);
             #endif
             output.Albedo = EchoTerrainColor(tex2D(_MainTex, input.tc.xy).rgb, input.tc.xy);
+            output.Emission = GroundCrest(input.tc);
             output.Alpha = 1;
         }
         ENDCG

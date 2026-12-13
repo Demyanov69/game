@@ -11,6 +11,7 @@ namespace EchoIslands
     public static partial class DungeonCampaignBuilder
     {
         static Material stone, floor, metal, wood, platformTile, cyan, gold, lava, ice, darkTile, lightTile;
+        static Material moonIce, sunIce, stoneTrim, grate, spindleTile, silver;
         static Mesh spikeMesh;
         static readonly Dictionary<string, GameObject> props = new();
         static readonly Dictionary<string, Bounds> propBounds = new();
@@ -25,20 +26,38 @@ namespace EchoIslands
             if (stone != null) return;
             // Original LowPolyDungeon prefabs keep their own atlas UVs and materials.
             // Large primitive walls/floors MUST NOT map the entire asset atlas onto a cube.
-            stone = TileMat("Vault carved blocks", "StoneBlocks", new Color(1f,.88f,.70f), .44f);
-            floor = TileMat("Worn stone pavers", "StonePavers", new Color(.98f,.88f,.74f), .58f);
+            stone = TileMat("Vault carved blocks", "StoneBlocks", new Color(1f,.94f,.83f), .215f);
+            stone.SetFloat("_WallRatio",1.82f);
+            stoneTrim = new Material(stone) { name = "Limestone, sandstone and iron courses" };
+            stoneTrim.SetFloat("_VertexShade",1f);
+            floor = TileMat("Worn stone pavers", "StonePavers", new Color(1.12f,1.055f,.93f), .33f);
+            grate = new Material(floor) { name = "Flagstones and iron grilles" };
+            grate.SetFloat("_VertexShade",1f);
             metal = TileMat("Aged dark iron", "DarkIron", new Color(.76f,.83f,.9f), 1.1f);
-            wood = TileMat("Oak boards", "OakBoards", new Color(.87f,.87f,.86f), 1.7f);
-            platformTile = TileMat("Etched iron stepping tiles", "RuneTiles", new Color(.97f,.97f,1f), 0.85f);
+            platformTile = DeckFinish("Shared limestone", WorldPresence.Both);
+            lightTile = DeckFinish("Sun • honey amber", WorldPresence.Light);
+            spindleTile = new Material(lightTile) { name = "Sun • marked rotor radius" };
+            spindleTile.SetFloat("_Rotor",1f);
+            darkTile = DeckFinish("Moon • turquoise obsidian", WorldPresence.Dark);
+            wood = DeckFinish("Shared oak", WorldPresence.Both, oak:true);
+            ice = DeckFinish("Shared ice", WorldPresence.Both, icy:true);
+            sunIce = DeckFinish("Sun • ice", WorldPresence.Light, icy:true);
+            moonIce = DeckFinish("Moon • ice", WorldPresence.Dark, icy:true);
+            silver = Mat("Silver inlay", new Color(.75f,.81f,.94f), .7f);
             cyan = Mat("Aether Cyan", new Color(.055f,.76f,.74f), 1.65f);
             gold = Mat("Ancient Gold", new Color(.86f,.62f,.29f), .65f);
-            lava = Mat("Molten stone", new Color(.98f,.24f,.06f), 1.8f);
-            ice = TileMat("Frosted carved ice tiles", "RuneTiles", new Color(.58f,.87f,1f), .80f);
-            lightTile = TileMat("Amber seal", "RuneTiles", new Color(1f,.76f,.42f), .84f);
-            darkTile = TileMat("Cursed seal", "RuneTiles", new Color(.64f,.98f,1f), .84f);
-            lightTile.SetColor("_DarkColor", new Color(.82f,.55f,.34f));
-            darkTile.SetColor("_DarkColor", new Color(.30f,1f,.91f));
-            if (ice.HasProperty("_Glossiness")) ice.SetFloat("_Glossiness", .72f);
+            lava = new Material(Shader.Find("Echo/Magma")) { name = "Molten basalt" };
+            lava.mainTexture = Resources.Load<Texture2D>("EchoDungeon/Textures/StoneBlocks_Dark");
+        }
+
+        static Material DeckFinish(string title, WorldPresence phase, bool oak = false, bool icy = false)
+        {
+            var material = new Material(Shader.Find("Echo/Runestone")) { name = title };
+            material.SetFloat("_Presence",(float)phase);
+            material.SetFloat("_Ice",icy ? 1f : 0f);
+            material.SetFloat("_Wood",oak ? 1f : 0f);
+            material.mainTexture = Resources.Load<Texture2D>("EchoDungeon/Textures/" + (oak ? "OakBoards" : "StonePavers"));
+            return material;
         }
 
         static Material TileMat(string title, string textureName, Color tint, float tilesPerMetre)
@@ -202,7 +221,7 @@ namespace EchoIslands
             meshFilter.sharedMesh=SpikeMesh();
             body.gameObject.AddComponent<MeshRenderer>().sharedMaterial=metal;
             var socket=Box(pivot,"Spike socket",new Vector3(0f,.035f,0f),
-                new Vector3(.82f,.07f,.82f),platformTile);
+                new Vector3(.82f,.07f,.82f),metal);
             var socketCollider=socket.GetComponent<Collider>();
             if(socketCollider!=null)socketCollider.enabled=false;
         }
@@ -220,6 +239,11 @@ namespace EchoIslands
             go.name = "Asset_" + modelName;
             go.transform.localRotation = Quaternion.Euler(0f,yaw,0f);
             foreach (var c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+            // Each stock chandelier contains eight lights. Use the room's pooled
+            // lighting instead, and retain the original luminous candle meshes.
+            if (modelName == "Chandelier" || modelName == "Torch_Wall")
+                foreach (var lamp in go.GetComponentsInChildren<Light>(true))
+                    lamp.gameObject.SetActive(false);
             Vector3 target = Mathf.Abs(Mathf.Sin(yaw * Mathf.Deg2Rad)) > .9f
                 ? new Vector3(size.z,size.y,size.x) : size;
             Vector3 local = model.size;
@@ -332,6 +356,7 @@ namespace EchoIslands
                 var room = Empty(root, plan.title, entry);
                 room.localRotation = Quaternion.Euler(0f, heading, 0f);
                 Shell(room, length, height, gravityRoom, index);
+                FurnishLanding(room, plan.course, length, index);
                 Walkable(room, "Входная площадка", 0f, timed && index == 0 ? 9f : 7.1f);
                 Walkable(room, "Площадка у выхода", gravityRoom ? 52f : 45.3f, length);
                 if (index == 0) Wall(room,Vector3.back,0f,height,false);
@@ -355,7 +380,7 @@ namespace EchoIslands
             finale.localRotation = Quaternion.Euler(0f,heading,0f);
             Shell(finale, 22f, 7.6f, false, rooms.Length);
             Wall(finale, Vector3.forward, 22f, 7.6f, false);
-            Walkable(finale, "Пол святилища", 0f, 22f);
+            GratedFloor(finale,Width,22f,11f);
             SavePad(finale, new Vector3(0f,0f,2f), rooms.Length + 1);
             PlaceOrb(finale, new Vector3(-2.35f,1.52f,9f));
             PlacePortal(finale, new Vector3(0f,0f,17.5f), level + 1);
@@ -367,13 +392,19 @@ namespace EchoIslands
         static Transform Connector(Transform root, Vector3 center, Vector3 incoming, Vector3 outgoing, int index)
         {
             var hall = Empty(root,"Поворот между залами",center);
-            Box(hall,"Плиты коридора",new Vector3(0f,-.32f,0f),new Vector3(12.04f,.64f,12.04f),floor);
+            LavaBed(hall,new Vector3(0f,-1.62f,0f),Width,Width);
+            GratedFloor(hall,Width,Width,0f);
             Box(hall,"Свод коридора",new Vector3(0f,4.75f,0f),new Vector3(12f,.6f,12f),stone);
             foreach (Vector3 face in new[] { Vector3.forward, Vector3.right, Vector3.back, Vector3.left })
                 Wall(hall, face, 6f, 4.5f, Vector3.Dot(face,incoming) > .99f || Vector3.Dot(face,outgoing) > .99f, .65f);
-            Vector3 decor = -(incoming + outgoing) * 2.5f;
-            Exhibit(hall, index % 2 == 0 ? "Pillar" : "Chandelier", decor + Vector3.up * 3.05f, new Vector3(1.4f,1.5f,1.4f));
-            Glow(hall,"Свет на повороте",decor + Vector3.up * 2.7f,new Color(1f,.67f,.35f),2.2f,9f);
+            var niche = Empty(hall,"Караульная ниша",Vector3.zero);
+            niche.localRotation = Quaternion.LookRotation(outgoing);
+            float sign = Vector3.Dot(niche.right,incoming) > 0f ? -1f : 1f;
+            Exhibit(niche,"Pillar",new Vector3(sign*5.13f,2.22f,0f),new Vector3(.94f,4.44f,.94f));
+            Exhibit(niche,"Banner",new Vector3(sign*5.42f,2.6f,-2.14f),new Vector3(.27f,2.67f,1.48f),sign*90f);
+            Exhibit(niche,index%2==0?"Chest":"Barrel_Closed",new Vector3(sign*4.73f,.45f,1.58f),new Vector3(1.13f,.90f,1.03f),sign*90f);
+            Exhibit(niche,"Torch_Wall",new Vector3(sign*4.49f,2.34f,0f),new Vector3(.42f,1.03f,.20f),-sign*90f);
+            Glow(niche,"Свет на повороте",new Vector3(sign*3.84f,2.72f,0f),new Color(1f,.65f,.29f),2.6f,9f);
             return hall;
         }
 
@@ -404,23 +435,39 @@ namespace EchoIslands
 
         static void Shell(Transform root, float length, float height, bool gravityRoom, int seed)
         {
-            float depth = gravityRoom ? 3.6f : 4.8f;
+            int bays = length > 30f ? 6 : 3;
+            float pitch = length/bays;
+            LavaBed(root,new Vector3(0f,-2.58f,length*.5f),Width,length);
+            FittedMesh(root,Gallery(length,height,gravityRoom,bays),stoneTrim,Vector3.zero);
             for (int sign = -1; sign <= 1; sign += 2)
             {
-                Box(root,"Опорная кладка",new Vector3(sign*Width*.5f,(height-depth)*.5f,length*.5f),
-                    new Vector3(.58f,height+depth,length+.10f),stone);
-                for (int bay = 0; bay < (length > 30f ? 2 : 1); bay++)
+                var wall = root.gameObject.AddComponent<BoxCollider>();
+                wall.center = new Vector3(sign*Width*.5f,(height-3f)*.5f,length*.5f);
+                wall.size = new Vector3(.58f,height+3f,length);
+                for (int bay = 0; bay < bays; bay++)
                 {
-                    float z = length * (.27f + bay * .46f);
-                    Alcove(root,new Vector3(sign*5.55f,-.02f,z),sign*90f,seed+bay);
-                    Exhibit(root,"Pillar",new Vector3(sign*5.55f,height*.5f,z+2.6f),
-                        new Vector3(.72f,height,.72f));
-                    Exhibit(root,"Torch_Wall",new Vector3(sign*5.18f,2.6f,z),new Vector3(.38f,.82f,.52f),sign*90f);
-                    if (sign == (bay == 0 ? -1 : 1))
-                        Glow(root,"Факел",new Vector3(sign*4.7f,2.85f,z),new Color(1f,.68f,.40f),2.65f,12f);
-                    if (bay % 2 == 0)
-                        Exhibit(root,seed%3==0?"Jail_Wall":"Dungeon_Wall_Window",
-                            new Vector3(sign*5.64f,height-2f,z+2f),new Vector3(.36f,2.35f,3.45f),sign*90f);
+                    float z = (bay+.5f)*pitch;
+                    bool aisle = gravityRoom && bay>0 && bay<bays-1;
+                    // Keep the entire footprint of the side and ceiling routes clear.
+                    float y = aisle ? 1.49f : 2.11f;
+                    Exhibit(root,"Torch_Wall",new Vector3(sign*5.43f,y,z),
+                        new Vector3(.49f,1.09f,.20f),-sign*90f);
+                    if (sign == (bay%2 == 0 ? 1 : -1) && bay%3!=1)
+                        Glow(root,"Факел",new Vector3(sign*4.78f,y+.43f,z),new Color(1f,.65f,.30f),2.18f,9f);
+                    if ((bay+seed+(sign>0 ? 1 : 0))%3 == 0)
+                    {
+                        float baseY = aisle ? 6.32f : .22f;
+                        Alcove(root,new Vector3(sign*5.32f,baseY,z+1.07f),sign*90f,seed+bay);
+                        if (!aisle)
+                            Exhibit(root,"Balcony_Railing",new Vector3(sign*4.99f,.65f,z+1.06f),
+                                new Vector3(.21f,.85f,4.1f),sign*90f);
+                    }
+                    else
+                    {
+                        float flagY = aisle ? 7.79f : 3.64f;
+                        Exhibit(root,"Banner",new Vector3(sign*5.53f,flagY,z-1.59f),
+                            new Vector3(.24f,2.66f,1.32f),sign*90f);
+                    }
                 }
             }
 
@@ -428,15 +475,40 @@ namespace EchoIslands
                 new Vector3(Width+.2f,.64f,length+.15f),stone);
             Wall(root,Vector3.back,0f,height,true);
             if (length > 30f) Wall(root,Vector3.forward,length,height,true);
-            Exhibit(root,"Chandelier",new Vector3(0f,height-1.25f,length*.52f),new Vector3(2.35f,2.15f,2.35f));
-            Glow(root,"Свет верхнего свода",new Vector3(0f,height-2.1f,length*.52f),new Color(1f,.77f,.52f),3.1f,14f);
+            float lampZ = gravityRoom ? pitch*.5f : length>30f ? pitch*2.5f : pitch*1.5f;
+            Exhibit(root,"Chandelier",new Vector3(0f,height-1.16f,lampZ),new Vector3(2.04f,2.30f,2.04f));
+            Glow(root,"Свет люстры",new Vector3(0f,height-2.21f,lampZ),new Color(1f,.73f,.39f),2.6f,12f);
+        }
 
-            if (!gravityRoom)
+        static void FurnishLanding(Transform room, Course course, float length, int index)
+        {
+            // Collections stay on solid landings, beyond either side of the door.
+            float side = index%2==0 ? -1f : 1f;
+            var bay = Empty(room,"Утварь у входа",new Vector3(side*4.35f,0f,3.54f));
+            bay.localRotation = Quaternion.Euler(0f,-side*90f,0f);
+            switch (course)
             {
-                string prop = seed % 3 == 0 ? "Amphora" : seed % 3 == 1 ? "Book_Open" : "Cauldron_Full";
-                Exhibit(root,prop,new Vector3(-3.85f,.44f,3.8f),new Vector3(1.0f,.88f,1.0f));
-                Exhibit(root,"Banner",new Vector3(4.5f,3f,length-4f),new Vector3(1.18f,2.4f,.24f));
+                case Course.Collapse:
+                case Course.Branch:
+                case Course.Gravity when index%3==0:
+                    Exhibit(bay,"Shelf",new Vector3(0f,1.32f,-.86f),new Vector3(2.18f,2.64f,.65f));
+                    Exhibit(bay,"Scroll_Stack",new Vector3(.13f,.20f,-.11f),new Vector3(.77f,.40f,.48f),-12f);
+                    Exhibit(bay,"Book_Open",new Vector3(-.72f,.08f,.30f),new Vector3(.64f,.16f,.53f),22f);
+                    break;
+                case Course.Forge:
+                case Course.Frost:
+                case Course.Gravity when index%3==1:
+                    Exhibit(bay,"FirewoodStack",new Vector3(.73f,.45f,-.70f),new Vector3(1.66f,.90f,.83f));
+                    Exhibit(bay,"Cauldron_Full",new Vector3(-.86f,.55f,-.18f),new Vector3(1.23f,1.10f,1.23f));
+                    break;
+                default:
+                    Exhibit(bay,"Barrel_Closed",new Vector3(.92f,.62f,-.46f),new Vector3(1.13f,1.24f,1.13f));
+                    Exhibit(bay,"Chest",new Vector3(-.77f,.43f,-.29f),new Vector3(1.48f,.86f,.87f),-8f);
+                    Exhibit(bay,"Amphora",new Vector3(.33f,.34f,.25f),new Vector3(.48f,.68f,.48f));
+                    break;
             }
+            Exhibit(room,"Skull",new Vector3(-side*3.46f,.18f,length-3.23f),new Vector3(.43f,.36f,.51f),-33f);
+            Exhibit(room,"Bone",new Vector3(-side*3.16f,.065f,length-3.63f),new Vector3(.54f,.13f,.14f),24f);
         }
 
         static void SavePad(Transform floorSpace, Vector3 spot, int id, Vector3? heading = null, float triggerWidth = 11.25f)

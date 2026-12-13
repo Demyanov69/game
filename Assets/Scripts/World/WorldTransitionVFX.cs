@@ -22,9 +22,15 @@ namespace EchoIslands
             main.playOnAwake = false;
             main.duration = .35f;
             main.maxParticles = 24;
-            main.startSize = new ParticleSystem.MinMaxCurve(.025f,.065f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.009f,.026f);
             main.startLifetime = new ParticleSystem.MinMaxCurve(.28f,.61f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(.8f,2.5f);
+            var lifetime = particles.colorOverLifetime;
+            lifetime.enabled = true;
+            var fade = new Gradient();
+            fade.SetKeys(new[] { new GradientColorKey(Color.white,0f), new GradientColorKey(Color.white,1f) },
+                new[] { new GradientAlphaKey(0f,0f), new GradientAlphaKey(.85f,.20f), new GradientAlphaKey(0f,1f) });
+            lifetime.color = fade;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var emission = particles.emission;
             emission.rateOverTime = 0f;
@@ -44,7 +50,10 @@ namespace EchoIslands
         void Play(WorldKind world)
         {
             particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            particles.transform.position = state.TransitionOrigin;
+            var camera = Camera.main;
+            particles.transform.position = camera != null
+                ? camera.transform.position + camera.transform.forward * .97f - camera.transform.up * .18f
+                : state.TransitionOrigin;
             var main = particles.main;
             main.startColor = world == WorldKind.Dark ? new Color(.20f,.92f,.78f) : new Color(1f,.74f,.41f);
             particles.Play();
