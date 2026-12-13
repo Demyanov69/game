@@ -60,6 +60,7 @@ namespace EchoIslands
                 if (cam != null)
                 {
                     orb.Pick(cam.transform);
+                    EchoSound.Play(Cue.Pickup,.8f,1.12f);
                     if (LevelFlow.Instance != null) LevelFlow.Instance.SaveCurrent();
                 }
                 return;

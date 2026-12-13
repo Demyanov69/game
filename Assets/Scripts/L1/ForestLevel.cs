@@ -105,21 +105,21 @@ namespace EchoIslands
         void InstallFirstLevelCheckpoints(Transform bridge)
         {
             if (staff != null)
-                MakeFirstLevelCheckpoint(1,"Берег посоха","Наведите взгляд на парящий посох и нажмите E.",staff.transform.position);
+                MakeFirstLevelCheckpoint(1,"Берег посоха",staff.transform.position);
 
             // The bank on the exit side of the wooden bridge is solid
             // in both worlds. Never put the checkpoint on its disappearing deck.
             Vector3 farBank = bridge.TransformPoint(new Vector3(5.8f, 0f, DeckCenterZ));
-            MakeFirstLevelCheckpoint(2,"Другой берег","Сфера видна в тёмном мире. Ищите частицы вдоль тропы.",farBank);
+            MakeFirstLevelCheckpoint(2,"Другой берег",farBank);
 
             if (orb != null)
-                MakeFirstLevelCheckpoint(3,"Сфера эха","Нажмите E, чтобы забрать сферу.",orb.transform.position);
+                MakeFirstLevelCheckpoint(3,"Сфера эха",orb.transform.position);
             if (portal != null)
-                MakeFirstLevelCheckpoint(4,"Первый портал","Поднесите сферу к порталу и нажмите E.",
+                MakeFirstLevelCheckpoint(4,"Первый портал",
                     portal.transform.position - portal.transform.forward * 3.5f);
         }
 
-        void MakeFirstLevelCheckpoint(int id, string title, string hint, Vector3 near)
+        void MakeFirstLevelCheckpoint(int id, string title, Vector3 near)
         {
             if (transform.Find("L1_Checkpoint_" + id) != null) return;
             float ground = GroundHeight(near);
@@ -143,7 +143,6 @@ namespace EchoIslands
             var trigger = point.AddComponent<CheckpointTrigger>();
             trigger.checkpoint = respawn;
             trigger.id = id;
-            trigger.hint = hint;
 
             // Visual marker - textured bronze/iron disk, non-blocking for walking.
             var marker = GameObject.CreatePrimitive(PrimitiveType.Cylinder);

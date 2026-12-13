@@ -23,12 +23,12 @@ namespace EchoIslands
 
         public void StartClock(VaultClock source)
         {
-            if (current != 5 || ClockRunning || finished || source == null || source != vaultClock) return;
+            if (current != 5 || ClockRunning || InTransit || finished || source == null || source != vaultClock) return;
             ClockRunning = true;
             vaultClock.Unlock();
             WorldState.Instance.SetWorld(BeatWorld);
             SaveCurrent();
-            if (hud != null) hud.Notify("Мир меняется каждые 6 секунд. Ждите на плитах с ромбом.",4.2f);
+            EchoSound.Play(Cue.Tick,1f,.77f);
         }
         public FirstPersonController Controller { get; private set; }
         public bool HasBegun { get; private set; }
@@ -43,6 +43,13 @@ namespace EchoIslands
         GameHUD hud;
         float lastDeath = -10f;
         bool finished;
+        TransitionVeil veil;
+        enum Passage { None, Fall, Portal, Timeout }
+        Passage passage;
+        int destination;
+        bool revealing;
+        float progress;
+        public bool InTransit => passage != Passage.None;
 
         public static readonly string[] LevelNames = {
             "", "Берег двух миров", "Залы испытаний", "Перевёрнутый храм",
@@ -52,6 +59,7 @@ namespace EchoIslands
         void Awake()
         {
             Instance = this;
+            gameObject.AddComponent<EchoSound>();
             Application.targetFrameRate = 60;
             Controller = player != null ? player.GetComponent<FirstPersonController>() : null;
         }
@@ -62,6 +70,7 @@ namespace EchoIslands
             playCamera = Camera.main;
             if (playCamera != null)
             {
+                veil = playCamera.gameObject.AddComponent<TransitionVeil>();
                 playCamera.allowHDR = false;
                 playCamera.allowMSAA = false;
                 playCamera.farClipPlane = 115f;
@@ -70,18 +79,29 @@ namespace EchoIslands
 
         void Update()
         {
+            if (InTransit)
+            {
+                AdvancePassage();
+                return;
+            }
             if (!HasBegun || finished || Time.timeScale <= 0f) return;
-            if (current > 1 && player != null && player.position.y < -18f) Respawn();
+            if (current > 1 && player != null && player.position.y < -18f)
+            {
+                Respawn();
+                return;
+            }
             if (current != 5 || !ClockRunning) return;
+            float before = BeatRemaining;
             Level5Remaining = Mathf.Max(0f,Level5Remaining-Time.deltaTime);
             if (Level5Remaining > 0f)
             {
+                if ((before>1f && BeatRemaining<=1f) || (before>.5f && BeatRemaining<=.5f))
+                    EchoSound.Play(Cue.Tick,.66f,BeatRemaining>.5f ? .95f : 1.18f);
                 var state = WorldState.Instance;
                 if (state != null && state.Target != BeatWorld) state.SetWorld(BeatWorld);
                 return;
             }
-            Begin(5);
-            if (hud != null) hud.Notify("Время вышло. Хронометр возвращает вас к началу.",4.5f);
+            StartPassage(Passage.Timeout,5);
         }
 
         void MovePlayer(Vector3 position, Quaternion rotation)
@@ -102,11 +122,67 @@ namespace EchoIslands
 
         public void Respawn()
         {
-            if (!HasBegun || finished || Time.time - lastDeath < .25f) return;
+            if (!HasBegun || finished || InTransit || Time.timeScale<=0f || Time.time-lastDeath<.25f) return;
             lastDeath = Time.time;
-            MovePlayer(checkpoint != null ? checkpoint.checkpoint : activeSpawn);
-            if (WorldState.Instance != null) WorldState.Instance.SnapTo(ClockRunning ? BeatWorld : WorldKind.Light);
-            if (hud != null) hud.Notify("Возрождение у контрольной точки",2.2f);
+            StartPassage(Passage.Fall,current);
+        }
+
+        // Freeze physics and the vault clock together. Only the screen effect and
+        // the score advance until the new view has been revealed.
+        void StartPassage(Passage kind,int next)
+        {
+            passage = kind;
+            revealing = false;
+            progress = 0f;
+            destination = next;
+            Time.timeScale = 0f;
+            if (hud != null) hud.Clear();
+            EchoSound.Play(kind == Passage.Portal ? Cue.Crossing : Cue.Death,.88f);
+            if (veil != null) veil.Show(kind == Passage.Portal,false,0f);
+        }
+
+        void AdvancePassage()
+        {
+            bool portal = passage == Passage.Portal;
+            float seconds = portal ? (revealing ? .64f : .57f) : (revealing ? .47f : .34f);
+            // Do not skip the reveal on the frame spent building the dungeon.
+            progress = Mathf.Min(1f,progress+Mathf.Min(.055f,Time.unscaledDeltaTime)/seconds);
+            if (veil != null) veil.Show(portal,revealing,progress);
+            if (progress < 1f) return;
+            if (revealing)
+            {
+                bool timeout = passage == Passage.Timeout;
+                EndPassage();
+                if (timeout && hud != null) hud.Notify("Время вышло");
+                return;
+            }
+
+            // The outgoing and incoming animations meet at an opaque frame.
+            if (destination > 5)
+            {
+                finished = true;
+                GameProgress.Finish();
+                EndPassage();
+                if (hud != null) hud.ShowWin();
+                return;
+            }
+            revealing = true;
+            progress = 0f;
+            if (passage == Passage.Fall)
+            {
+                MovePlayer(checkpoint != null ? checkpoint.checkpoint : activeSpawn);
+                if (WorldState.Instance != null) WorldState.Instance.SnapTo(ClockRunning ? BeatWorld : WorldKind.Light);
+            }
+            else Begin(destination);
+            if (veil != null) veil.Show(portal,true,0f);
+            EchoSound.Play(portal ? Cue.Arrival : Cue.Rebirth,.76f);
+        }
+
+        void EndPassage()
+        {
+            passage = Passage.None;
+            if (veil != null) veil.Clear();
+            Time.timeScale = 1f;
         }
 
         public void SetCheckpoint(CheckpointTrigger next)
@@ -115,7 +191,7 @@ namespace EchoIslands
                 (checkpoint != null && checkpoint.id >= next.id)) return;
             checkpoint = next;
             SaveCurrent();
-            if (hud != null && !string.IsNullOrEmpty(next.hint)) hud.Notify(next.hint,3.8f);
+            EchoSound.Play(Cue.Checkpoint,.68f);
         }
 
         public void SaveCurrent()
@@ -188,6 +264,19 @@ namespace EchoIslands
             if (restore && GameProgress.HasSave && GameProgress.SavedLevel == current)
                 Restore();
             else SaveCurrent();
+
+            // Starting or loading a chapter from the menu only needs the second
+            // half of the portal animation. A portal already owns its own reveal.
+            if (!InTransit)
+            {
+                passage = Passage.Portal;
+                destination = current;
+                progress = 0f;
+                revealing = true;
+                Time.timeScale = 0f;
+                if (veil != null) veil.Show(true,true,0f);
+                EchoSound.Play(Cue.Arrival,.57f);
+            }
         }
 
         void Restore()
@@ -245,16 +334,9 @@ namespace EchoIslands
 
         public void CompleteLevel(int next)
         {
-            if (finished || current == 5 && !ClockRunning) return;
-            if (next > 5)
-            {
-                finished = true;
-                GameProgress.Finish();
-                if (hud != null) hud.ShowWin();
-                return;
-            }
-            GameProgress.Unlock(next);
-            Begin(next);
+            if (!HasBegun || InTransit || finished || (current == 5 && !ClockRunning)) return;
+            if (next <= 5) GameProgress.Unlock(next);
+            StartPassage(Passage.Portal,next);
         }
 
         void OnDestroy()

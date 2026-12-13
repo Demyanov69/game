@@ -8,16 +8,6 @@ namespace EchoIslands
         static Material fallingGlass, fallingStone;
         static Mesh shards, spikeBed;
 
-        static string RoomTip(int level,int index) => (level,index) switch
-        {
-            (2,0) => "Удерживайте пробел. Меняйте мир в воздухе.",
-            (2,1) or (3,5) => "Дождитесь парома. Прыгайте с дальнего края.",
-            (2,2) or (3,2) => "Переезжайте на другой край зала вместе с платформой.",
-            (2,5) or (3,3) => "Жёлтая кромка предупреждает о подъёме шипов.",
-            (5,3) => "Движение платформ повторяется с каждым ударом часов.",
-            _ => null
-        };
-
         // One mesh and one trigger cover the entire deck. All coordinates
         // follow its local frame, including on the left wall of the temple.
         static void SpikeRack(GameObject stage)

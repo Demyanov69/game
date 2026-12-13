@@ -388,10 +388,7 @@ namespace EchoIslands
                 Walkable(room, "Площадка у выхода", gravityRoom ? 52f : 45.3f, length);
                 Wall(room,Vector3.back,0f,height,index != 0);
                 if (timed && index == 0) PlaceClock(room);
-                string hint = $"Зал {index+1} из {rooms.Length}  ·  {plan.title}";
-                string tip = RoomTip(level, index);
-                if (tip != null) hint += "\n" + tip;
-                SavePad(room, new Vector3(0f, 0f, 2.1f), index + 1, hint: hint);
+                SavePad(room, new Vector3(0f, 0f, 2.1f), index + 1);
 
                 BuildRoute(room, timed ? Sprint[index] : gravityRoom ? TempleRoutes[index] : TrialRoutes[index], timed, height);
                 visibility.Add(room, Vector3.forward * (length*.5f), new Vector3(Width, 0f, length));
@@ -410,7 +407,7 @@ namespace EchoIslands
             Shell(finale, 22f, 7.6f, false, rooms.Length);
             Wall(finale, Vector3.forward, 22f, 7.6f, false);
             GratedFloor(finale,Width,22f,11f);
-            SavePad(finale, new Vector3(0f,0f,2f), rooms.Length + 1, hint: "Святилище  ·  Сфера видна в тёмном мире");
+            SavePad(finale, new Vector3(0f,0f,2f), rooms.Length + 1);
             PlaceOrb(finale, new Vector3(-2.35f,1.52f,9f));
             PlacePortal(finale, new Vector3(0f,0f,17.5f), level + 1);
             Exhibit(finale,"Banner",new Vector3(0,3.31f,21.56f),new Vector3(1.48f,2.68f,.26f),180f);
@@ -553,7 +550,7 @@ namespace EchoIslands
             Exhibit(room,"Bone",new Vector3(-side*2.94f,.065f,length-3.81f),new Vector3(.14f,.13f,.56f),51f);
         }
 
-        static void SavePad(Transform floorSpace, Vector3 spot, int id, Vector3? heading = null, float triggerWidth = 11.25f, string hint = null)
+        static void SavePad(Transform floorSpace, Vector3 spot, int id, Vector3? heading = null, float triggerWidth = 11.25f)
         {
             var zone = Empty(floorSpace,"Контрольная точка " + id,spot);
             if (heading.HasValue) zone.localRotation = Quaternion.LookRotation(heading.Value);
@@ -566,7 +563,6 @@ namespace EchoIslands
             var save = zone.gameObject.AddComponent<CheckpointTrigger>();
             save.checkpoint = Empty(zone,"Позиция возрождения",new Vector3(0f,.12f,.12f));
             save.id = id;
-            save.hint = hint;
             Decoration(zone,"Бронзовая метка",new Vector3(0f,.014f,0f),new Vector3(2.7f,.027f,.95f),gold);
             Decoration(zone,"Метка сохранения",new Vector3(0f,.038f,0f),new Vector3(1.8f,.025f,.12f),cyan);
         }

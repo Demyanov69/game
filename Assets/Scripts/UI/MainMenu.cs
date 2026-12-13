@@ -1,61 +1,65 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using static EchoIslands.PixelUI;
 
 namespace EchoIslands
 {
-    /// <summary>Painterly split-world menu with simple fantasy stone menu tiles.</summary>
     public class MainMenu : MonoBehaviour
     {
         public FirstPersonController fps;
         public LevelFlow flow;
-
-        enum Page { Home, Pause, Chapters, Settings, Win }
-        Page page = Page.Home, returnPage = Page.Home;
-        bool open = true, confirmReset, startedPlay;
-
+        enum Page { Home, Pause, Chapters, Settings, Confirm, Win }
+        Page page, returnPage;
+        bool open = true, startedPlay, sceneHidden;
         static bool? resumeFirstLevel;
-        Texture2D backdrop, shade;
+        Texture2D backdrop;
         Camera viewCamera;
         int gameCullingMask;
         CameraClearFlags gameClearFlags;
-        bool sceneHidden;
-        GUIStyle title, subtitle, text, tiny, tileLabel, tileLabelDim;
-
+        int hover = -1, row, activeRow, count, slider = -1;
+        bool keyboard, clicked, reloading;
+        Vector2 pointer;
+        float lastHover = -1f, savedUntil;
         public bool IsOpen => open;
 
         void Awake()
         {
-            backdrop = Resources.Load<Texture2D>("EchoMenu/Vault");
-            shade = new Texture2D(128,1,TextureFormat.RGBA32,false);
-            shade.wrapMode = TextureWrapMode.Clamp;
-            for (int i=0; i<shade.width; i++)
-                shade.SetPixel(i,0,new Color(.024f,.033f,.045f,Mathf.Lerp(.98f,.02f,i/(shade.width-1f))));
-            shade.Apply();
+            backdrop = Resources.Load<Texture2D>("EchoMenu/Sanctuary");
+            PixelUI.Load();
         }
 
         IEnumerator Start()
         {
-            AudioListener.volume = PlayerPrefs.GetFloat("echo_volume",.85f);
             Open();
             if (!resumeFirstLevel.HasValue) yield break;
             bool restore = resumeFirstLevel.Value;
             resumeFirstLevel = null;
+            reloading = true;
             yield return null;
+            reloading = false;
             CloseAndPlay(1,restore);
+        }
+
+        void PageTo(Page next)
+        {
+            if (page == Page.Settings) PlayerPrefs.Save();
+            if (next == Page.Chapters || (next == Page.Settings && page != Page.Confirm)) returnPage = page;
+            page = next;
+            hover = slider = -1;
+            activeRow = 0;
+            savedUntil = 0;
         }
 
         void Update()
         {
+            if (flow != null && flow.InTransit) return;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 if (!open) Open();
                 else if (page == Page.Pause) Resume();
-                else if (page == Page.Settings || page == Page.Chapters)
-                {
-                    page = returnPage;
-                    confirmReset = false;
-                }
+                else if (page == Page.Settings || page == Page.Chapters) PageTo(returnPage);
+                else if (page == Page.Confirm) PageTo(Page.Settings);
             }
         }
 
@@ -64,10 +68,10 @@ namespace EchoIslands
             if (startedPlay && flow != null) flow.SaveCurrent();
             open = true;
             ShowScene(false);
-            page = startedPlay ? Page.Pause : Page.Home;
-            confirmReset = false;
+            PageTo(startedPlay ? Page.Pause : Page.Home);
             if (fps != null) fps.SetControl(false);
             Time.timeScale = 0f;
+            EchoSound.Menu(true);
         }
 
         void Resume()
@@ -76,18 +80,17 @@ namespace EchoIslands
             ShowScene(true);
             Time.timeScale = 1f;
             if (fps != null) fps.SetControl(true);
+            EchoSound.Menu(false);
         }
 
-        public void OnStart() => CloseAndPlay(1, false);
-        public void OnContinue() => CloseAndPlay(GameProgress.SavedLevel, GameProgress.HasSave);
-
+        public void OnStart() => CloseAndPlay(1,false);
+        public void OnContinue() => CloseAndPlay(GameProgress.SavedLevel,GameProgress.HasSave);
         public void OnLoadLevel(int level)
         {
-            if (level > GameProgress.HighestUnlocked) return;
-            CloseAndPlay(level, false);
+            if (level <= GameProgress.HighestUnlocked) CloseAndPlay(level,false);
         }
 
-        void CloseAndPlay(int level, bool restore)
+        void CloseAndPlay(int level,bool restore)
         {
             var scene = SceneManager.GetActiveScene();
             if (level == 1 && startedPlay && scene.buildIndex >= 0)
@@ -96,21 +99,20 @@ namespace EchoIslands
                 SceneManager.LoadScene(scene.buildIndex);
                 return;
             }
-            open = false;
             startedPlay = true;
-            ShowScene(true);
-            Time.timeScale = 1f;
-            if (flow != null) flow.Begin(level, restore);
-            if (fps != null) fps.SetControl(true);
+            Resume();
+            if (flow != null) flow.Begin(level,restore);
         }
 
         public void ShowVictory()
         {
             open = true;
-            page = Page.Win;
+            PageTo(Page.Win);
             ShowScene(false);
             if (fps != null) fps.SetControl(false);
             Time.timeScale = 0f;
+            EchoSound.Menu(true);
+            EchoSound.Play(Cue.Victory);
         }
 
         void ShowScene(bool visible)
@@ -141,200 +143,181 @@ namespace EchoIslands
 #endif
         }
 
-        void InitStyles()
+        void Scenery()
         {
-            if (title != null) return;
-
-            title = MakeLabel(52, FontStyle.Bold, new Color(.98f, .96f, .92f));
-            subtitle = MakeLabel(15, FontStyle.Normal, new Color(.92f, .90f, .86f));
-            text = MakeLabel(14, FontStyle.Normal, new Color(.95f, .95f, .94f));
-            tiny = MakeLabel(11, FontStyle.Normal, new Color(.82f, .82f, .82f));
-            tileLabel = MakeLabel(15, FontStyle.Bold, new Color(.98f, .97f, .94f));
-            tileLabelDim = MakeLabel(14, FontStyle.Bold, new Color(.80f, .80f, .80f));
-        }
-
-        GUIStyle MakeLabel(int size, FontStyle style, Color color)
-        {
-            var g = new GUIStyle(GUI.skin.label)
+            if (!Drawing) return;
+            GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.blackTexture);
+            GUI.DrawTexture(Box(-480,0,960,270),backdrop);
+            float t = Time.unscaledTime;
+            for (int i=0;i<2;i++)
             {
-                fontSize = size,
-                fontStyle = style,
-                wordWrap = true,
-                alignment = TextAnchor.MiddleLeft
-            };
-            g.normal.textColor = color;
-            return g;
+                int x = i == 0 ? -91 : 91;
+                int frame = ((int)(t*10)+3*i)%8;
+                Sprite(Box(x-7,103,15,21),142+15*frame,10+21*i,15,21);
+                for (int k=0;k<4;k++)
+                {
+                    float age = Mathf.Repeat(t*.56f+k*.25f+i*.41f,1f);
+                    Color col = i == 0 ? Gold : Ice;
+                    col.a = 1-age;
+                    Fill(Box(x+Mathf.Round(Mathf.Sin(k*4+age*7)*6),Mathf.Round(114-age*29),1,1),col);
+                }
+            }
+            if (page == Page.Home) Sprite(Box(-87,38,172,24),0,137,172,24);
+            else
+            {
+                string heading = page switch {
+                    Page.Pause => "Пауза", Page.Chapters => "Уровни",
+                    Page.Settings => "Настройки", Page.Confirm => "Удалить прогресс?", _ => "Победа"
+                };
+                Text(heading,Box(0,48,0,0).center,Unit*(page==Page.Confirm ? 1.5f : 2f),Gold);
+            }
         }
 
-        void Fill(Rect rect, Color color)
+        bool Button(int y,string label,bool active=true)
         {
-            var old = GUI.color;
-            GUI.color = color;
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = old;
-        }
-
-        void DrawScene(float sw, float sh)
-        {
-            Fill(new Rect(0,0,sw,sh),new Color(.026f,.038f,.056f));
-            if (backdrop != null)
-                GUI.DrawTexture(new Rect(0f,0f,sw,sh),backdrop,ScaleMode.ScaleAndCrop);
-            GUI.DrawTexture(new Rect(0f,0f,Mathf.Min(sw,800f),sh),shade,ScaleMode.StretchToFill);
-            Fill(new Rect(0f,0f,sw,4f),new Color(.76f,.52f,.27f));
-        }
-
-        bool MenuButton(Rect rect, string label, bool active = true)
-        {
-            Event e = Event.current;
-            bool hover = rect.Contains(e.mousePosition) && active;
-
-            Color edge = active ? new Color(.77f,.54f,.31f) : new Color(.25f,.30f,.34f);
-            Fill(new Rect(rect.x,rect.y+2f,rect.width,rect.height),new Color(0f,0f,0f,.30f));
-            Fill(rect,active && hover ? new Color(.23f,.16f,.12f,.98f) : new Color(.055f,.078f,.10f,.93f));
-            Fill(new Rect(rect.x,rect.y,2f,rect.height),edge);
-            Fill(new Rect(rect.x,rect.yMax-1f,rect.width,1f),new Color(.48f,.31f,.16f,.40f));
-            GUI.Label(new Rect(rect.x+15f,rect.y+2f,rect.width-40f,rect.height-4f),
-                label,active?tileLabel:tileLabelDim);
-            if (active && hover)
-                GUI.Label(new Rect(rect.xMax-24f,rect.y+2f,17f,rect.height-4f),"›",tileLabel);
-
-            return active && GUI.Button(rect, GUIContent.none, GUIStyle.none);
-        }
-
-        void DrawListHeader(float x, float y)
-        {
-            GUI.Label(new Rect(x, y, 430f, 73f), "Echo Islands", title);
+            Rect area = Box(-68,y,136,24);
+            var e = Event.current;
+            int id = active ? row++ : -1;
+            bool inside = active && !keyboard && area.Contains(e.mousePosition);
+            bool selected = inside || active && keyboard && id == activeRow;
+            if (Drawing && selected && hover != id)
+            {
+                if (Time.unscaledTime-lastHover>.058f)
+                {
+                    EchoSound.Play(Cue.Hover);
+                    lastHover = Time.unscaledTime;
+                }
+                hover = id;
+                activeRow = id;
+            }
+            else if (Drawing && active && !selected && hover == id) hover = -1;
+            Rect hitArea = area;
+            bool down = selected && (Input.GetMouseButton(0) || clicked);
+            int state = !active ? 3 : down ? 2 : selected ? 1 : 0;
+            if (down) area.y += Unit;
+            Sprite(area,0,state*24,136,24);
+            if (!active) Sprite(Box(-63,y+6,9,9),141,0,9,9);
+            Text(label,new Vector2(area.center.x,area.center.y-Unit),Unit*(label.Length>16 ? .94f : 1f),
+                !active ? new Color32(166,145,143,255) : selected ? Color.white : Cream);
+            if (!active || !(GUI.Button(hitArea,GUIContent.none,GUIStyle.none) || clicked && selected)) return false;
+            clicked = false;
+            EchoSound.Play(Cue.Click);
+            return true;
         }
 
         void OnGUI()
         {
-            if (!open) return;
-            InitStyles();
-
-            float scale = Mathf.Min(1.25f,Screen.height / 690f,Screen.width / 530f);
-            Matrix4x4 old = GUI.matrix;
-            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-            float sw = Screen.width / scale;
-            float sh = Screen.height / scale;
-
-            DrawScene(sw, sh);
-
-            float listX = Mathf.Clamp(sw * .055f,30f,100f);
-            float listY = Mathf.Min(sh*.14f,122f);
-            float listWidth = Mathf.Min(333f, sw-listX-36f);
-
-            DrawListHeader(listX, listY);
-            DrawPage(listX, listY + 84f, listWidth);
-
-            GUI.matrix = old;
-        }
-
-        void DrawPage(float x, float y, float width)
-        {
+            if (!open || reloading) return;
+            var e = Event.current;
+            if (Drawing && !pointer.Equals(e.mousePosition))
+            {
+                pointer = e.mousePosition;
+                keyboard = false;
+            }
+            if (e.type == EventType.MouseMove || e.type == EventType.MouseDown || e.type == EventType.MouseDrag)
+                keyboard = false;
+            if (e.type == EventType.MouseUp || Drawing && !Input.GetMouseButton(0)) slider = -1;
+            clicked = false;
+            if (e.type == EventType.KeyDown && count > 0)
+            {
+                if (e.keyCode == KeyCode.UpArrow || e.keyCode == KeyCode.DownArrow)
+                {
+                    int dir = e.keyCode == KeyCode.UpArrow ? -1 : 1;
+                    activeRow = keyboard ? (activeRow+dir+count)%count : dir>0 ? 0 : count-1;
+                    keyboard = true;
+                    e.Use();
+                }
+                else if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter)
+                {
+                    clicked = keyboard = true;
+                    e.Use();
+                }
+            }
+            row = 0;
+            Scenery();
             switch (page)
             {
-                case Page.Home: Home(x, y, width); break;
-                case Page.Pause: Pause(x, y, width); break;
-                case Page.Chapters: Chapters(x, y, width); break;
-                case Page.Settings: Settings(x, y, width); break;
-                case Page.Win: Win(x, y, width); break;
+                case Page.Home:
+                    bool hasSave = GameProgress.HasSave;
+                    int y = hasSave ? 86 : 99;
+                    if (hasSave && Button(y,"Продолжить")) { OnContinue(); break; }
+                    if (hasSave) y+=26;
+                    if (Button(y,"Новая игра")) OnStart();
+                    else if (Button(y+26,"Уровни")) PageTo(Page.Chapters);
+                    else if (Button(y+52,"Настройки")) PageTo(Page.Settings);
+                    else if (Button(y+78,"Выход")) OnQuit();
+                    break;
+                case Page.Pause:
+                    if (Button(75,"Продолжить")) Resume();
+                    else if (Button(100,Time.unscaledTime<savedUntil ? "Сохранено" : "Сохранить"))
+                    {
+                        if (flow != null) flow.SaveCurrent();
+                        savedUntil = Time.unscaledTime+1f;
+                    }
+                    else if (Button(125,"Начать заново")) CloseAndPlay(flow != null ? flow.current : 1,false);
+                    else if (Button(150,"Уровни")) PageTo(Page.Chapters);
+                    else if (Button(175,"Настройки")) PageTo(Page.Settings);
+                    else if (Button(200,"Главное меню")) PageTo(Page.Home);
+                    break;
+                case Page.Chapters:
+                    for (int i=1;i<=5;i++)
+                        if (Button(50+i*25,LevelFlow.LevelNames[i],i<=GameProgress.HighestUnlocked))
+                        {
+                            OnLoadLevel(i);
+                            return;
+                        }
+                    if (Button(200,"Назад")) PageTo(returnPage);
+                    break;
+                case Page.Settings: Settings(); break;
+                case Page.Confirm:
+                    if (Button(125,"Отмена")) PageTo(Page.Settings);
+                    else if (Button(151,"Удалить")) { GameProgress.Reset(); PageTo(Page.Settings); }
+                    break;
+                case Page.Win:
+                    if (Button(112,"Новая игра")) OnStart();
+                    else if (Button(138,"Уровни")) PageTo(Page.Chapters);
+                    else if (Button(164,"Выход")) OnQuit();
+                    break;
             }
+            if (Drawing) count = row;
         }
 
-        void Home(float x, float y, float width)
+        void Slider(int y,string label,string key,float initial,float low=0f,float high=1f)
         {
-            float h = 42f;
-            if (MenuButton(new Rect(x, y, width, h), "НОВАЯ ИГРА")) OnStart();
-            if (MenuButton(new Rect(x, y + 50f, width, h), "ПРОДОЛЖИТЬ", GameProgress.HasSave)) OnContinue();
-            if (MenuButton(new Rect(x, y + 100f, width, h), "ВЫБОР УРОВНЯ")) { returnPage = Page.Home; page = Page.Chapters; }
-            if (MenuButton(new Rect(x, y + 150f, width, h), "НАСТРОЙКИ")) { returnPage = Page.Home; page = Page.Settings; }
-            if (MenuButton(new Rect(x, y + 200f, width, h), "ВЫХОД")) OnQuit();
+            float value = PlayerPrefs.GetFloat(key,initial);
+            float t = Mathf.InverseLerp(low,high,value);
+            var e = Event.current;
+            Rect track = Box(-1,y-6,68,13);
+            if (e.type == EventType.MouseDown && track.Contains(e.mousePosition)) slider = y;
+            if (slider == y && (e.type == EventType.MouseDrag || e.type == EventType.MouseDown))
+            {
+                t = Mathf.InverseLerp(track.x+4*Unit,track.xMax-4*Unit,e.mousePosition.x);
+                value = Mathf.Lerp(low,high,t);
+                PlayerPrefs.SetFloat(key,value);
+                if (key == "echo_sensitivity" && fps != null) fps.lookSensitivity = value;
+                else EchoSound.RefreshVolumes();
+                e.Use();
+            }
+            Text(label,Box(-35,y,0,0).center,Unit,Cream);
+            Fill(Box(1,y-2,64,5),new Color32(86,57,51,255));
+            Fill(Box(2,y-1,62,3),Ink);
+            Fill(Box(3,y-1,60*t,2),Gold);
+            Sprite(Box(Mathf.Round(-1+60*t),y-4,9,9),151,0,9,9);
         }
 
-        void Pause(float x, float y, float width)
+        void Settings()
         {
-            GUI.Label(new Rect(x, y - 18f, width, 20f), "Пауза", text);
-            float h = 42f;
-            if (MenuButton(new Rect(x, y + 10f, width, h), "ПРОДОЛЖИТЬ")) Resume();
-            if (MenuButton(new Rect(x, y + 60f, width, h), "СОХРАНИТЬ")) if (flow != null) flow.SaveCurrent();
-            if (MenuButton(new Rect(x, y + 110f, width, h), "ПЕРЕИГРАТЬ УРОВЕНЬ")) CloseAndPlay(flow != null ? flow.current : 1, false);
-            if (MenuButton(new Rect(x, y + 160f, width, h), "ВЫБОР УРОВНЯ")) { returnPage = Page.Pause; page = Page.Chapters; }
-            if (MenuButton(new Rect(x, y + 210f, width, h), "НАСТРОЙКИ")) { returnPage = Page.Pause; page = Page.Settings; }
-            if (MenuButton(new Rect(x, y + 260f, width, h), "ГЛАВНОЕ МЕНЮ")) page = Page.Home;
+            Fill(Box(-66,74,132,54),new Color32(20,12,22,208));
+            Slider(81,"Громкость","echo_volume",.85f);
+            Slider(94,"Музыка","echo_music",.56f);
+            Slider(107,"Звуки","echo_sfx",.88f);
+            Slider(120,"Мышь","echo_sensitivity",2.2f,.45f,5f);
+            if (Button(130,Screen.fullScreen ? "Полный экран" : "В окне")) Screen.fullScreen = !Screen.fullScreen;
+            else if (Button(155,QualitySettings.vSyncCount>0 ? "VSync  вкл" : "VSync  выкл")) QualitySettings.vSyncCount = QualitySettings.vSyncCount > 0 ? 0 : 1;
+            else if (Button(180,"Сброс прогресса")) PageTo(Page.Confirm);
+            else if (Button(205,"Назад")) PageTo(returnPage);
         }
 
-        void Chapters(float x, float y, float width)
-        {
-            GUI.Label(new Rect(x, y - 18f, width, 20f), "Выбор уровня", text);
-            float h = 40f;
-            for (int i = 1; i <= 5; i++)
-            {
-                bool unlocked = i <= GameProgress.HighestUnlocked;
-                string label = i.ToString("00") + "   " + LevelFlow.LevelNames[i] + (unlocked ? "" : "   /   ЗАКРЫТО");
-                if (MenuButton(new Rect(x, y + 8f + (i - 1) * 48f, width, h), label, unlocked)) OnLoadLevel(i);
-            }
-            if (MenuButton(new Rect(x, y + 8f + 5 * 48f, width, h), "НАЗАД")) page = returnPage;
-        }
-
-        void Settings(float x, float y, float width)
-        {
-            GUI.Label(new Rect(x, y - 18f, width, 20f), "Настройки", text);
-            float lineY = y + 8f;
-            GUI.Label(new Rect(x, lineY, width, 18f), "Громкость   " + Mathf.RoundToInt(PlayerPrefs.GetFloat("echo_volume", .85f) * 100f) + "%", tiny);
-            float vol = PlayerPrefs.GetFloat("echo_volume", .85f);
-            float newVol = GUI.HorizontalSlider(new Rect(x, lineY + 22f, width, 18f), vol, 0f, 1f);
-            if (!Mathf.Approximately(vol, newVol))
-            {
-                AudioListener.volume = newVol;
-                PlayerPrefs.SetFloat("echo_volume", newVol);
-            }
-
-            lineY += 54f;
-            float sens = PlayerPrefs.GetFloat("echo_sensitivity", 2.2f);
-            GUI.Label(new Rect(x, lineY, width, 18f), "Чувствительность   " + sens.ToString("0.0"), tiny);
-            float newSens = GUI.HorizontalSlider(new Rect(x, lineY + 22f, width, 18f), sens, .45f, 5f);
-            if (!Mathf.Approximately(sens, newSens))
-            {
-                PlayerPrefs.SetFloat("echo_sensitivity", newSens);
-                if (fps != null) fps.lookSensitivity = newSens;
-            }
-
-            lineY += 58f;
-            if (MenuButton(new Rect(x, lineY, width, 38f), Screen.fullScreen ? "ПОЛНЫЙ ЭКРАН: ВКЛ" : "ПОЛНЫЙ ЭКРАН: ВЫКЛ")) Screen.fullScreen = !Screen.fullScreen;
-            if (MenuButton(new Rect(x, lineY + 46f, width, 38f), QualitySettings.vSyncCount > 0 ? "V-SYNC: ВКЛ" : "V-SYNC: ВЫКЛ")) QualitySettings.vSyncCount = QualitySettings.vSyncCount > 0 ? 0 : 1;
-
-            if (!confirmReset)
-            {
-                if (MenuButton(new Rect(x, lineY + 92f, width, 38f), "СБРОСИТЬ СОХРАНЕНИЯ")) confirmReset = true;
-            }
-            else
-            {
-                GUI.Label(new Rect(x, lineY + 90f, width, 18f), "Удалить все сохранения?", tiny);
-                if (MenuButton(new Rect(x, lineY + 114f, width, 38f), "ДА, УДАЛИТЬ")) { GameProgress.Reset(); confirmReset = false; }
-                if (MenuButton(new Rect(x, lineY + 160f, width, 38f), "ОТМЕНА")) confirmReset = false;
-            }
-
-            if (MenuButton(new Rect(x, y + (confirmReset ? 332f : 282f), width, 40f), "ГОТОВО / НАЗАД"))
-            {
-                PlayerPrefs.Save();
-                page = returnPage;
-                confirmReset = false;
-            }
-        }
-
-        void Win(float x, float y, float width)
-        {
-            GUI.Label(new Rect(x, y - 18f, width, 20f), "Все порталы пробуждены.", text);
-            GUI.Label(new Rect(x, y + 8f, width, 36f), "Путь завершён. Можно начать заново или выбрать любую главу.", subtitle);
-            if (MenuButton(new Rect(x, y + 64f, width, 42f), "ИГРАТЬ С НАЧАЛА")) OnStart();
-            if (MenuButton(new Rect(x, y + 114f, width, 42f), "ВЫБОР УРОВНЯ")) { returnPage = Page.Win; page = Page.Chapters; }
-            if (MenuButton(new Rect(x, y + 164f, width, 42f), "ВЫХОД")) OnQuit();
-        }
-
-        void OnDestroy()
-        {
-            ShowScene(true);
-            if (shade != null) Destroy(shade);
-        }
+        void OnDestroy() => ShowScene(true);
     }
 }

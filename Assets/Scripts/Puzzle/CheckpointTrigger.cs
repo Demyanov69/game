@@ -6,13 +6,12 @@ namespace EchoIslands
     {
         public Transform checkpoint;
         public int id;
-        public string hint;
         bool activated;
 
         void OnTriggerEnter(Collider other)
         {
             var flow = LevelFlow.Instance;
-            if (activated || flow == null || flow.Controller == null || !flow.HasBegun ||
+            if (activated || flow == null || flow.InTransit || flow.Controller == null || !flow.HasBegun ||
                 other.GetComponentInParent<FirstPersonController>() != flow.Controller) return;
             if (checkpoint == null) checkpoint = transform;
             flow.SetCheckpoint(this);

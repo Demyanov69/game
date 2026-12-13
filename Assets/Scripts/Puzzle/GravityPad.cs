@@ -24,7 +24,7 @@ namespace EchoIslands
         {
             var flow = LevelFlow.Instance;
             var fps = flow != null ? flow.Controller : null;
-            if (fps == null || !fps.isActiveAndEnabled || fps.IsTurningGravity || fps.GravityOrientation != source ||
+            if (Time.timeScale <= 0f || fps == null || !fps.isActiveAndEnabled || fps.IsTurningGravity || fps.GravityOrientation != source ||
                 (fps.transform.position-transform.position).sqrMagnitude > 12f)
             {
                 if (Nearby == this) Nearby = null;

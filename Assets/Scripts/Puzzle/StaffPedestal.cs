@@ -7,27 +7,19 @@ namespace EchoIslands
         public PortalFrame portal;
         GameObject placedStaff;
 
-        public string Hint
-        {
-            get
-            {
-                if (portal.HasStaff) return "Посох передан хранителям";
-                return portal.HasOrb ? "E — положить посох на пьедестал" : "Сначала отдайте сферу порталу";
-            }
-        }
-
         public void TryPlace(ToolController tools)
         {
             if (portal == null || tools == null || portal.HasStaff) return;
             if (!portal.HasOrb)
             {
                 var hud = FindAnyObjectByType<GameHUD>();
-                if (hud != null) hud.Notify("Сначала поднесите сферу к порталу.");
+                if (hud != null) hud.Notify("Сначала сфера");
                 return;
             }
             if (!tools.RemoveStaff()) return;
             ShowPlacedStaff();
             portal.InsertStaff();
+            EchoSound.Play(Cue.Offer,.86f,.86f);
         }
 
         public void ShowPlacedStaff()

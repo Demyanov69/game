@@ -2902,7 +2902,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4a330db696f17f147bdbc13b65c24a62, type: 3}
   m_Name:
   m_EditorClassIdentifier:
-  hint: Посох — E
   pickupDuration: 0.42
   animatePickup: 1
 --- !u!114 &3000000007

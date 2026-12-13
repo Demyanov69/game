@@ -5,7 +5,6 @@ namespace EchoIslands
 {
     public class ToolPickup : MonoBehaviour
     {
-        public string hint = "Посох";
         public float pickupDuration = 0.42f;
         public bool animatePickup = true;
 
@@ -41,6 +40,7 @@ namespace EchoIslands
                 return;
             }
             busy = true;
+            EchoSound.Play(Cue.Pickup,.8f);
             if (cachedColliders == null) cachedColliders = GetComponentsInChildren<Collider>(true);
             for (int i = 0; i < cachedColliders.Length; i++)
                 if (cachedColliders[i] != null) cachedColliders[i].enabled = false;
@@ -95,6 +95,8 @@ namespace EchoIslands
 
         void FinishPickup()
         {
+            var hud = FindAnyObjectByType<GameHUD>();
+            if (hud != null) hud.Notify("ЛКМ  Смена мира",2.4f);
             if (LevelFlow.Instance != null) LevelFlow.Instance.SaveCurrent();
             Destroy(gameObject);
         }

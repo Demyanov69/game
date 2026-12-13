@@ -102,11 +102,12 @@ namespace EchoIslands
             if (carried == null)
             {
                 var hud = FindAnyObjectByType<GameHUD>();
-                if (hud != null) hud.Notify("Для портала нужна сфера из тёмного мира.");
+                if (hud != null) hud.Notify("Нужна сфера");
                 return;
             }
 
             IsAbsorbing = true;
+            EchoSound.Play(Cue.Offer,.82f);
             carried.Place(centralAbsorptionPoint, () =>
             {
                 IsAbsorbing = false;
@@ -115,7 +116,7 @@ namespace EchoIslands
                 if (HasOrb && requiresStaff && !HasStaff)
                 {
                     var hud = FindAnyObjectByType<GameHUD>();
-                    if (hud != null) hud.Notify("Сфера принята. Оставьте посох на пьедестале справа.",4.2f);
+                    if (hud != null) hud.Notify("Посох на пьедестал",1.8f);
                 }
                 if (LevelFlow.Instance != null) LevelFlow.Instance.SaveCurrent();
             });
@@ -131,7 +132,7 @@ namespace EchoIslands
 
         public void TryEnter()
         {
-            if (activated && completeOnEnter && Time.time >= enterAfter) CompleteNextLevel();
+            if (activated && completeOnEnter && Time.timeScale > 0f && Time.time >= enterAfter) CompleteNextLevel();
         }
 
         void CompleteNextLevel()

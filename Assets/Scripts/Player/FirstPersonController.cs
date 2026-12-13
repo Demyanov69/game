@@ -21,6 +21,28 @@ namespace EchoIslands
         Collider lastSurface;
         bool charged, boosted;
         float lostFootingUntil;
+        float stride, airTime;
+        bool rightFoot;
+        void Footfalls(bool grounded, Vector3 motion)
+        {
+            if (!grounded)
+            {
+                airTime += Time.deltaTime;
+                return;
+            }
+            if (airTime > .18f && verticalSpeed < -3.2f)
+            {
+                EchoSound.Play(Cue.Land,Mathf.Clamp(-verticalSpeed*.062f,.24f,.72f));
+                stride = 0f;
+            }
+            airTime = 0f;
+            if (Time.time<slipUntil) return;
+            stride += motion.magnitude*Time.deltaTime;
+            if (stride < 2.12f) return;
+            stride %= 2.12f;
+            rightFoot = !rightFoot;
+            EchoSound.Play(dungeonMovement ? Cue.Stone : Cue.Grass,.42f,rightFoot ? 1.06f : .93f);
+        }
 
         // A failing pane cannot be used as a springboard with a buffered jump.
         public void LoseFooting(float duration)
@@ -123,6 +145,7 @@ namespace EchoIslands
             RaycastHit support = default;
             bool grounded = verticalSpeed <= 0f && ((!wall && cc.isGrounded) ||
                 (CastBody(-up,Skin+.09f,out support) && Vector3.Dot(support.normal,up) > .64f));
+            Footfalls(grounded,momentum);
             if (grounded)
             {
                 coyoteTimer = CoyoteSeconds;
@@ -152,6 +175,7 @@ namespace EchoIslands
             if (jumpBufferTimer > 0f && coyoteTimer > 0f && Time.time >= lostFootingUntil)
             {
                 boosted = OnSpring;
+                EchoSound.Play(boosted ? Cue.Spring : Cue.Jump,.58f);
                 if (boosted) jump = SpringPad.JumpHeight;
                 verticalSpeed = Mathf.Sqrt(jump * -2f * accelerationDown);
                 jumpBufferTimer = 0f;
@@ -200,6 +224,8 @@ namespace EchoIslands
             turnEnd = landing;
             turnControl = (turnStart + turnEnd) * .5f + (transform.up + up) * 1.15f;
             turnTime = GravityTurnSeconds;
+            stride = airTime = 0f;
+            EchoSound.Play(Cue.Gravity,.66f);
             GravityOrientation = side;
             cc.enabled = false;
             EnableWallSensor(false);
@@ -227,6 +253,7 @@ namespace EchoIslands
         public void ResetGravity()
         {
             lostFootingUntil = 0f;
+            stride = airTime = 0f;
             turnTime = 0f;
             EnableWallSensor(false);
             pitch = 0f;

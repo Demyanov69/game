@@ -52,6 +52,7 @@ namespace EchoIslands
             yield return new WaitForSeconds(delay);
             opened = trapdoor;
             phase.SetBroken(true);
+            EchoSound.Play(glass ? Cue.Glass : Cue.Break,glass ? .68f : .55f);
             if (glass || trapdoor)
             {
                 if (shards == null)
