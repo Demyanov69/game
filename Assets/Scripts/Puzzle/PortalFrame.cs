@@ -17,7 +17,8 @@ namespace EchoIslands
         bool activated;
         float enterAfter;
         public bool IsActivated => activated;
-        BoxCollider enterTrigger;
+        BoxCollider enterTrigger, seal;
+        internal static readonly Vector3 Socket = new Vector3(0f,1.72f,-.045f);
         Transform centralAbsorptionPoint;
 
         void Awake()
@@ -26,7 +27,7 @@ namespace EchoIslands
             // always finishes at its centre, including in rotated dungeon rooms.
             centralAbsorptionPoint = new GameObject("PortalAbsorptionCenter").transform;
             centralAbsorptionPoint.SetParent(transform, false);
-            centralAbsorptionPoint.localPosition = new Vector3(0f, 1.72f, -0.045f);
+            centralAbsorptionPoint.localPosition = Socket;
             if (GetComponent<Collider>() == null)
             {
                 var interaction = gameObject.AddComponent<BoxCollider>();
@@ -34,6 +35,11 @@ namespace EchoIslands
                 interaction.center = new Vector3(0f,1.62f,-.06f);
                 interaction.size = new Vector3(2.75f,3.18f,.50f);
             }
+            // The closed membrane holds the player at the arch during the
+            // offering. Otherwise a running player can pass it before it opens.
+            seal = gameObject.AddComponent<BoxCollider>();
+            seal.center = new Vector3(0f,1.67f,.04f);
+            seal.size = new Vector3(2.7f,3.34f,.15f);
             CreateEnterTrigger();
             activationVFX = gameObject.AddComponent<PortalActivationVFX>();
             activationVFX.Initialize(PortalAndOrbVisuals.CreatePortal(transform));
@@ -94,17 +100,28 @@ namespace EchoIslands
             TryOpen();
         }
 
+        void Update()
+        {
+            if (activated)
+            {
+                if (seal.enabled && Time.time >= enterAfter) seal.enabled = false;
+                return;
+            }
+            if (IsAbsorbing || HasOrb || Time.timeScale <= 0f) return;
+            var flow = LevelFlow.Instance;
+            if (flow == null || flow.InTransit || flow.CarriedOrb == null) return;
+            // Crossing the threshold with the orb also works without aiming or E.
+            Vector3 p = transform.InverseTransformPoint(flow.player.position);
+            if (Mathf.Abs(p.x) < 1.23f && Mathf.Abs(p.z) < 1.75f && p.y > -.45f && p.y < 1.6f)
+                TryInsertHeld();
+        }
+
         public void TryInsertHeld()
         {
             if (activated || IsAbsorbing || HasOrb) return;
             var flow = LevelFlow.Instance;
             Orb carried = flow != null ? flow.CarriedOrb : null;
-            if (carried == null)
-            {
-                var hud = FindAnyObjectByType<GameHUD>();
-                if (hud != null) hud.Notify("Нужна сфера");
-                return;
-            }
+            if (carried == null) return;
 
             IsAbsorbing = true;
             EchoSound.Play(Cue.Offer,.82f);

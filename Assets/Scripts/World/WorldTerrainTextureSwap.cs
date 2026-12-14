@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -7,19 +6,8 @@ namespace EchoIslands
     [DefaultExecutionOrder(-40)]
     public sealed class WorldTerrainTextureSwap : MonoBehaviour
     {
-        readonly Dictionary<Terrain, Material> originals = new();
-        Material renderingMaterial;
-
         void Start()
         {
-            var shader = Shader.Find("Echo/Terrain");
-            var darkGround = Resources.Load<Texture2D>("EchoWorldGround/DarkGround");
-            if (shader != null && shader.isSupported && darkGround != null)
-            {
-                renderingMaterial = new Material(shader) { name = "Echo Islands terrain" };
-                Shader.SetGlobalTexture("_EchoTerrainDark", darkGround);
-            }
-
             foreach (var terrain in Terrain.activeTerrains)
             {
                 terrain.drawInstanced = false;
@@ -31,9 +19,6 @@ namespace EchoIslands
                 terrain.detailObjectDistance = Mathf.Min(terrain.detailObjectDistance, 18f);
                 terrain.detailObjectDensity = Mathf.Min(terrain.detailObjectDensity, .22f);
                 terrain.shadowCastingMode = ShadowCastingMode.Off;
-                if (!terrain.drawHeightmap || renderingMaterial == null) continue;
-                originals.Add(terrain, terrain.materialTemplate);
-                terrain.materialTemplate = renderingMaterial;
             }
 
             PrepareNearbyTrees();
@@ -74,13 +59,6 @@ namespace EchoIslands
                 var swap = group.gameObject.AddComponent<DungeonRuin>();
                 swap.Configure(tree.gameObject, dead);
             }
-        }
-
-        void OnDestroy()
-        {
-            foreach (var pair in originals)
-                if (pair.Key != null) pair.Key.materialTemplate = pair.Value;
-            if (renderingMaterial != null) Destroy(renderingMaterial);
         }
     }
 }

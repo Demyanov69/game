@@ -21,13 +21,10 @@ Shader "Echo/PhaseDissolve"
         half _PhaseVisibility;
         half _UseWorldProjection, _TileScale;
         struct Input { float2 uv_MainTex; float3 worldPos; float3 worldNormal; };
-        float hash31(float3 p) {p=frac(p*.1031);p+=dot(p,p.yzx+33.33);return frac((p.x+p.y)*p.z);}
+        #include "BridgePhase.cginc"
         void surf (Input IN, inout SurfaceOutputStandard o)
         {
-            float3 cell = floor(IN.worldPos * 8.0 + float3(0.37,0.13,0.73));
-            float noise = hash31(cell);
-            // The same world-space mask is used on every face. No transparent sorting.
-            clip(saturate(_PhaseVisibility) - noise);
+            half edge = BridgePhase(IN.worldPos, _PhaseVisibility);
             fixed4 tex = tex2D(_MainTex, IN.uv_MainTex);
             if (_UseWorldProjection > 0.5)
             {
@@ -42,7 +39,6 @@ Shader "Echo/PhaseDissolve"
             o.Albedo = tex.rgb;
             o.Metallic = 0;
             o.Smoothness = .18;
-            float edge = saturate(1.0 - abs(_PhaseVisibility-noise)*16.0);
             o.Emission = _EdgeColor.rgb * edge * .65;
             o.Alpha = 1;
         }

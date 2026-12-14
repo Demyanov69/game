@@ -20,7 +20,6 @@ Shader "Echo/GardenGround"
             #pragma multi_compile_fog
             #include "UnityCG.cginc"
             #include "Lighting.cginc"
-            #define ECHO_GROUND_MESH
             #include "EchoTerrainColor.cginc"
 
             sampler2D _Control, _Grass, _Trail;
@@ -50,7 +49,9 @@ Shader "Echo/GardenGround"
             fixed4 frag(Varyings i) : SV_Target
             {
                 float2 maskUV = i.uv + (.5 - i.uv) * _Control_TexelSize.xy;
-                half path = tex2D(_Control, maskUV).g;
+                half path = tex2D(_Control, saturate(maskUV)).g;
+                float2 outside = max(abs(i.uv-.5)-.5, 0);
+                path *= saturate(1 - 48 * max(outside.x,outside.y));
                 // Both terrain layers repeat every five metres on a 100 m tile.
                 float2 uv = i.uv * 20;
                 fixed3 painted = lerp(tex2D(_Grass, uv).rgb, tex2D(_Trail, uv).rgb, path);

@@ -25,6 +25,7 @@ Shader "Echo/Runestone"
             #pragma multi_compile_fog
             #include "UnityCG.cginc"
             #include "EchoShift.cginc"
+            #include "BridgePhase.cginc"
             sampler2D _MainTex;
             float4 _NextStep; // slope, safe offset, next phase, launch boost
             float _Presence, _Ice, _Wood, _Rotor, _BreakAt;
@@ -43,16 +44,12 @@ Shader "Echo/Runestone"
             Varyings vert(appdata_base v)
             {
                 Varyings o;
-                half phase = _Presence < .5 ? 1 : (_Presence < 1.5 ? 1 - _EchoWorldBlend : _EchoWorldBlend);
-                // The walkable top reaches its exact physical size by the world crossover.
-                o.reveal = smoothstep(0,.5,phase);
+                o.reveal = PhaseAmount(_Presence, _EchoWorldBlend);
                 o.local = v.vertex.xyz;
                 o.normal = v.normal;
                 o.size = float3(length(unity_ObjectToWorld._m00_m10_m20),
                                 length(unity_ObjectToWorld._m01_m11_m21),
                                 length(unity_ObjectToWorld._m02_m12_m22));
-                v.vertex.xz *= lerp(.03, 1.0, o.reveal);
-                v.vertex.y = (v.vertex.y + .5) * o.reveal - .5;
                 o.world = mul(unity_ObjectToWorld, v.vertex).xyz;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 UNITY_TRANSFER_FOG(o,o.pos);
@@ -168,6 +165,7 @@ Shader "Echo/Runestone"
                     top = lerp(top,guide,inside(notch,.013));
                 }
                 color = lerp(body,top,face);
+                color += BridgePhase(i.world,i.reveal) * ink * 1.55;
                 half arc = saturate(1 - abs(length(p) - i.reveal*2.35) * 3);
                 color += (1-sharedDeck) * _EchoTransitionPulse * ink * (arc*.66 + (1-i.reveal)*.56);
                 color += EchoCrest(i.world)*.55;

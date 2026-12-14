@@ -55,8 +55,7 @@ namespace EchoIslands
             if (orb != null && !orb.carried && WorldState.Instance.IsReal(orb.home)) return "E  Сфера";
             var portal = target.GetComponentInParent<PortalFrame>();
             if (portal == null || portal.IsActivated || portal.IsAbsorbing) return null;
-            if (portal.HasOrb) return "Посох на пьедестал";
-            return flow.CarriedOrb == null ? "Нужна сфера" : "E  Отдать сферу";
+            return portal.HasOrb ? "Посох на пьедестал" : null;
         }
 
         void Update()

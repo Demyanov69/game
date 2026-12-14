@@ -3,6 +3,7 @@ Shader "Echo/WorldSurfaceSkin"
     Properties
     {
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Culling", Float) = 2
+        [PerRendererData] _GateWorld ("Gate world", Float) = 0
         _MainTex ("Original asset albedo atlas", 2D) = "white" {}
         _Color ("Original asset tint", Color) = (1,1,1,1)
         _DarkTex ("Dark-world erosion atlas", 2D) = "gray" {}
@@ -25,8 +26,10 @@ Shader "Echo/WorldSurfaceSkin"
         sampler2D _MainTex;
         sampler2D _DarkTex;
         fixed4 _Color, _DarkTint;
+        float _GateWorld;
         half _DarkTileScale, _DarkMix, _Glossiness;
         #include "EchoShift.cginc"
+        #include "BridgePhase.cginc"
         struct Input
         {
             float2 uv_MainTex;
@@ -50,6 +53,11 @@ Shader "Echo/WorldSurfaceSkin"
                 o.Albedo = lerp(original, night, world);
             }
             o.Emission = EchoCrest(IN.worldPos) + o.Albedo * (.055 + world * .16);
+            if (_GateWorld > .5)
+            {
+                half edge = BridgePhase(IN.worldPos,PhaseAmount(_GateWorld,_EchoWorldBlend));
+                o.Emission += edge * (_GateWorld > 1.5 ? half3(.1,1.6,1.4) : half3(1.6,.89,.16));
+            }
             o.Alpha = 1;
         }
         ENDCG

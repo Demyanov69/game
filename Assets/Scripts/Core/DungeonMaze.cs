@@ -90,6 +90,47 @@ namespace EchoIslands
 
         static Vector3 MazeForward(Vector2Int direction) => new(direction.x,0f,direction.y);
 
+        // A reverse flood fill gives the next open doorway from every cell,
+        // including dead ends and checkpoints restored after picking up the orb.
+        static Vector2Int[,] towardExit;
+
+        static void MapExit()
+        {
+            towardExit = new Vector2Int[MazeSize,MazeSize];
+            var visited = new bool[MazeSize,MazeSize];
+            var queue = new Queue<Vector2Int>();
+            var exit = new Vector2Int(10,9);
+            towardExit[exit.x,exit.y] = exit + MazeDirections[1];
+            visited[exit.x,exit.y] = true;
+            queue.Enqueue(exit);
+            while (queue.Count > 0)
+            {
+                var cell = queue.Dequeue();
+                for (int d = 0; d < 4; d++)
+                {
+                    var next = cell + MazeDirections[d];
+                    if (!InMaze(next) || visited[next.x,next.y] || !OpenEdge(cell,d)) continue;
+                    towardExit[next.x,next.y] = cell;
+                    visited[next.x,next.y] = true;
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        internal static Vector3 MazeWaypoint(Transform root,Vector3 feet,Vector3 socket)
+        {
+            var pos = root.InverseTransformPoint(feet);
+            int x = Mathf.RoundToInt(pos.x/Cell) + MazeSize/2;
+            int z = Mathf.RoundToInt(pos.z/Cell);
+            if (x >= MazeSize) return socket;
+            if (x < 0) return root.TransformPoint(CellCenter(new Vector2Int(0,1))+Vector3.up*1.26f);
+            z = Mathf.Clamp(z,0,MazeSize-1);
+            if (towardExit == null) MapExit();
+            var center = CellCenter(new Vector2Int(x,z));
+            var step = CellCenter(towardExit[x,z]) - center;
+            return root.TransformPoint(center + step*.54f + Vector3.up*1.26f);
+        }
+
         static void BuildMaze(Transform root, DungeonVisibility visibility, out Transform spawn)
         {
             MazePlan plan = PlanMaze();
@@ -225,6 +266,9 @@ namespace EchoIslands
             var model = Exhibit(phased,"Portcullis_Metal",new Vector3(0f,1.57f,0f),
                 new Vector3(opening,3.12f,.31f));
             var visuals = model == null ? Array.Empty<Renderer>() : model.GetComponentsInChildren<Renderer>(true);
+            var paint = new MaterialPropertyBlock();
+            paint.SetFloat("_GateWorld",(float)presence);
+            foreach (var visual in visuals) visual.SetPropertyBlock(paint);
             phased.gameObject.AddComponent<DungeonPhase>().Configure(presence, collision, visuals, slidingGate: true);
 
             Decoration(door,"Индикатор закрытого прохода",new Vector3(0f,3.41f,0f),

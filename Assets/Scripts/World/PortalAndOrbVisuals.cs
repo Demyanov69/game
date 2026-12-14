@@ -11,8 +11,8 @@ namespace EchoIslands
             Material energy = shader != null ? new Material(shader) : MakeFallback(new Color(.1f,.72f,.62f));
             energy.name = "Animated Aurora Rift";
             if (energy.HasProperty("_Color")) energy.SetColor("_Color", new Color(.26f,1f,.90f,1f));
-            var surface = MakeQuad(root, "RiftTear", new Vector3(0f,1.72f,-.04f),
-                new Vector3(2.48f,3.35f,1f),Quaternion.identity,energy);
+            var surface = MakeQuad(root, "RiftTear", PortalFrame.Socket,
+                new Vector3(2.70f,3.44f,1f),Quaternion.identity,energy);
             return surface.GetComponent<MeshRenderer>();
         }
 

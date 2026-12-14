@@ -24,6 +24,7 @@ Shader "Echo/Prism"
             #pragma multi_compile_fog
             #include "UnityCG.cginc"
             #include "EchoShift.cginc"
+            #include "BridgePhase.cginc"
 
             float _Presence, _Weak, _BreakAt, _Scatter, _Stone;
             float4 _NextStep;
@@ -57,13 +58,6 @@ Shader "Echo/Prism"
                     // Gravity acts along the local negative Y of the pane.
                     v.vertex.y += (piece.y*sn*1.65 + seed*.92*t - 2.45*t*t) /
                         max(.1,length(unity_ObjectToWorld._m01_m11_m21));
-                }
-                else
-                {
-                    float phase = _Presence<.5 ? 1 : (_Presence<1.5 ? 1-_EchoWorldBlend : _EchoWorldBlend);
-                    float reveal = smoothstep(0,.5,phase);
-                    v.vertex.xz *= lerp(.03,1,reveal);
-                    v.vertex.y = (v.vertex.y+.5)*reveal-.5;
                 }
                 o.world = mul(unity_ObjectToWorld,v.vertex).xyz;
                 o.pos = UnityObjectToClipPos(v.vertex);
@@ -148,6 +142,12 @@ Shader "Echo/Prism"
                     half band = step(.265,abs(i.local.y));
                     col = tint*(.24+.52*band);
                     alpha = .56+.38*band;
+                }
+                if (_Scatter < 0)
+                {
+                    half fire = BridgePhase(i.world,PhaseAmount(_Presence,_EchoWorldBlend));
+                    col += tint * fire * 1.55;
+                    alpha = saturate(alpha+fire);
                 }
                 col += EchoCrest(i.world)*.33;
                 UNITY_APPLY_FOG(i.fogCoord,col);

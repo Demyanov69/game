@@ -41,9 +41,12 @@ namespace EchoIslands
 
         static Mesh BuildMesh(TerrainData data)
         {
-            int n = data.heightmapResolution;
+            // Extend the rim outside the original tile, keeping every playable
+            // vertex exactly on the collider. The extra row hides the map edge.
+            int last = data.heightmapResolution - 1;
+            int n = last + 3;
             var scale = data.heightmapScale;
-            var heights = data.GetHeights(0, 0, n, n);
+            var heights = data.GetHeights(0, 0, last + 1, last + 1);
             var positions = new Vector3[n * n];
             var uv = new Vector2[positions.Length];
             var triangles = new int[6 * (n - 1) * (n - 1)];
@@ -52,8 +55,14 @@ namespace EchoIslands
             for (int x = 0; x < n; x++)
             {
                 int a = z * n + x;
-                positions[a] = new Vector3(x * scale.x, heights[z, x] * scale.y, z * scale.z);
-                uv[a] = new Vector2(x, z) / (n - 1);
+                int u = Mathf.Clamp(x - 1, 0, last);
+                int v = Mathf.Clamp(z - 1, 0, last);
+                int dx = x - 1 - u, dz = z - 1 - v;
+                float height = heights[v, u] * scale.y;
+                if (dx != 0 || dz != 0)
+                    height += 9f + 2.4f * Mathf.Sin((u+v)*.19f) + 1.1f * Mathf.Sin((u-v)*.41f);
+                positions[a] = new Vector3(u * scale.x + dx*9f, height, v * scale.z + dz*9f);
+                uv[a] = new Vector2(u + dx*16, v + dz*16) / last;
                 if (x == n - 1 || z == n - 1) continue;
                 triangles[t++] = a;
                 triangles[t++] = a + n;

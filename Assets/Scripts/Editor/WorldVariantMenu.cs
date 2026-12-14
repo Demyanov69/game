@@ -6,7 +6,7 @@ namespace EchoIslands.EditorTools
 {
     public static class WorldVariantMenu
     {
-        [MenuItem("Echo Islands/Уровень 1/Открыть Main (L1)")]
+        [MenuItem("Подземелья Междумирья/Уровень 1/Открыть Main (L1)")]
         static void OpenMain()
         {
             if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -15,16 +15,16 @@ namespace EchoIslands.EditorTools
                 Selection.activeGameObject = GameObject.Find("Level_1");
         }
 
-        [MenuItem("Echo Islands/Мир/Выбранное: Свет")]
+        [MenuItem("Подземелья Междумирья/Мир/Выбранное: Свет")]
         static void Light() => Apply(EchoIslands.WorldPresence.Light);
 
-        [MenuItem("Echo Islands/Мир/Выбранное: Тьма")]
+        [MenuItem("Подземелья Междумирья/Мир/Выбранное: Тьма")]
         static void Dark() => Apply(EchoIslands.WorldPresence.Dark);
 
-        [MenuItem("Echo Islands/Мир/Выбранное: Оба")]
+        [MenuItem("Подземелья Междумирья/Мир/Выбранное: Оба")]
         static void Both() => Apply(EchoIslands.WorldPresence.Both);
 
-        [MenuItem("Echo Islands/Мир/Добавить World Variant")]
+        [MenuItem("Подземелья Междумирья/Мир/Добавить World Variant")]
         static void Add()
         {
             foreach (var go in Selection.gameObjects)

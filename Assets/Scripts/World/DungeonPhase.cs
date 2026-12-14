@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace EchoIslands
 {
-    // Keep the physics surface at its authored size. Runestone animates just
-    // the mesh along local up, even on moving, wall and ceiling platforms.
+    // BridgePhase dissolves the visible material. Collision still switches
+    // at the midpoint, even on moving, wall and ceiling platforms.
     public sealed class DungeonPhase : MonoBehaviour
     {
         WorldPresence presence;

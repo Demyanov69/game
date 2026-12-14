@@ -253,6 +253,12 @@ namespace EchoIslands
             var root = ActiveRoot;
             levelPortal = root != null ? root.GetComponentInChildren<PortalFrame>(true) : null;
             levelOrb = root != null ? root.GetComponentInChildren<Orb>(true) : null;
+            if (levelPortal != null && levelOrb != null)
+            {
+                if (!root.TryGetComponent<OrbGuide>(out var guide)) guide = root.AddComponent<OrbGuide>();
+                var gate = current == 1 ? root.transform.Find("Fence/FENCE/PT_Medieval_Village_Gate_01") : null;
+                guide.Bind(levelPortal,gate);
+            }
             MovePlayer(activeSpawn);
 
             if (tools != null && current >= 2 && current <= 4) tools.GiveStaff();

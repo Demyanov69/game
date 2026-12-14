@@ -166,16 +166,22 @@ namespace EchoIslands
                 GUI.DrawTexture(screen,backdrop,ScaleMode.ScaleAndCrop);
             GUI.DrawTexture(screen,shade);
 
+            if (page == Page.Home)
+            {
+                float y = GameProgress.HasSave ? 86f : 99f;
+                Label(Box(-68,y-48,146,19),"Подземелья",14f*Unit,Gold,TextAnchor.MiddleLeft,true);
+                Label(Box(-68,y-32,146,24),"Междумирья",18f*Unit,Cream,TextAnchor.MiddleLeft,true);
+                return;
+            }
             string heading = page switch {
-                Page.Home => "Echo Islands", Page.Pause => "Пауза",
+                Page.Pause => "Пауза",
                 Page.Chapters => "Уровни", Page.Settings => "Настройки",
                 Page.Confirm => "Удалить прогресс?", _ => "Победа"
             };
             float top = page switch {
-                Page.Home => GameProgress.HasSave ? 86f : 99f,
                 Page.Confirm => 125f, Page.Win => 112f, _ => 75f
             };
-            float font = page == Page.Home ? 17f : page == Page.Confirm ? 11f : 14f;
+            float font = page == Page.Confirm ? 11f : 14f;
             Label(Box(-68,top-32,148,25),heading,font*Unit,Cream,TextAnchor.MiddleLeft,true);
         }
 
