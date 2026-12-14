@@ -73,8 +73,8 @@ namespace EchoIslands
             Box(room,"Задняя стенка шахты",new Vector3(0,(bottom-.45f)*.5f,rear-.095f),
                 new Vector3(hatch.width,DropDepth-.45f,.19f),stone);
             Decoration(room,"Каменный пояс",new Vector3(0,3.14f,face-.066f),
-                new Vector3(hatch.width,.28f,.132f),floor);
-            Exhibit(room,"Banner",new Vector3(0,2.1f,face-.134f),new Vector3(1.02f,1.82f,.27f),180f);
+                new Vector3(hatch.width-.20f,.28f,.132f),floor);
+            Exhibit(room,"Banner",new Vector3(0,2.04f,face-.135f),new Vector3(1.02f,1.82f,.27f),180f);
             Frame(room,new Vector3(0,bottom,z),hatch.width,lintel-bottom,1.26f);
             Glow(room,"Свет под аркой",new Vector3(0,bottom+1.94f,face+.3f),
                 new Color(1f,.60f,.27f),2.6f,3.2f);

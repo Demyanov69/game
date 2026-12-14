@@ -32,6 +32,10 @@ Material:
         m_Texture: {fileID: 2800000, guid: 71dae3ad31b248b5b191a91a251d5c02, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _DarkGrass:
+        m_Texture: {fileID: 2800000, guid: 8fcad4b0440b46d494ab5ef04d864404, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats: []
     m_Colors: []

@@ -4,12 +4,7 @@ using UnityEngine;
 
 namespace EchoIslands
 {
-    /// <summary>
-    /// Gives the ORIGINAL opaque scene/prefab meshes a second, grimy night-world
-    /// texture without rewriting their imported materials or their UV atlases.
-    /// Generated dungeon geometry already uses Echo/DungeonTriplanar and is left
-    /// intact. Each dungeon rescans itself when enabled after being built.
-    /// </summary>
+    // One UV atlas per opaque prop. Only the lighting and tint change at night.
     [DisallowMultipleComponent]
     public sealed class WorldSurfaceSkins : MonoBehaviour
     {
@@ -21,7 +16,6 @@ namespace EchoIslands
 
         readonly List<OriginalBinding> bindings = new List<OriginalBinding>();
         readonly Dictionary<Material, Material> cloned = new Dictionary<Material, Material>();
-        Texture2D stone, forest, ground;
         Shader skinShader;
         Coroutine scanRoutine;
         bool dungeon;
@@ -39,10 +33,7 @@ namespace EchoIslands
             if (!dungeon) yield return null;
             var keep = Resources.Load<Material>("EchoShaderKeep/WorldSurfaceSkin");
             skinShader = keep != null ? keep.shader : Shader.Find("Echo/WorldSurfaceSkin");
-            stone = Resources.Load<Texture2D>("EchoDungeon/Textures/StoneBlocks_Dark");
-            forest = Resources.Load<Texture2D>("EchoWorldGround/DarkGrass");
-            ground = Resources.Load<Texture2D>("EchoWorldGround/DarkGround");
-            if (skinShader == null || stone == null) yield break;
+            if (skinShader == null) yield break;
 
             if (!dungeon)
             {
@@ -86,7 +77,7 @@ namespace EchoIslands
                 if (replacements == null) replacements = (Material[])original.Clone();
                 if (!cloned.TryGetValue(source, out var replacement))
                 {
-                    replacement = MakeNightVariant(source, renderer.gameObject.name);
+                    replacement = MakeNightVariant(source);
                     cloned[source] = replacement;
                 }
                 replacements[i] = replacement;
@@ -131,48 +122,30 @@ namespace EchoIslands
             return true;
         }
 
-        Material MakeNightVariant(Material source, string objectName)
+        static readonly string[] AtlasKeys = { "_MainTex", "_BaseMap", "_BaseTexture" };
+
+        Material MakeNightVariant(Material source)
         {
             var replacement = new Material(skinShader)
             {
                 name = source.name + " (two-world runtime skin)",
                 hideFlags = HideFlags.DontSave
             };
-            var diffuse = source.HasProperty("_MainTex") ? source.GetTexture("_MainTex") :
-                source.HasProperty("_BaseMap") ? source.GetTexture("_BaseMap") : null;
-            if (diffuse == null && source.HasProperty("_BaseTexture"))
-                diffuse = source.GetTexture("_BaseTexture");
-            if (diffuse != null) replacement.SetTexture("_MainTex", diffuse);
-            if (source.HasProperty("_MainTex"))
+            // The texture and its scale/offset must come from the same UV binding.
+            foreach (string key in AtlasKeys)
             {
-                replacement.SetTextureScale("_MainTex", source.GetTextureScale("_MainTex"));
-                replacement.SetTextureOffset("_MainTex", source.GetTextureOffset("_MainTex"));
-            }
-            else if (source.HasProperty("_BaseMap"))
-            {
-                replacement.SetTextureScale("_MainTex", source.GetTextureScale("_BaseMap"));
-                replacement.SetTextureOffset("_MainTex", source.GetTextureOffset("_BaseMap"));
+                if (!source.HasProperty(key) || source.GetTexture(key) == null) continue;
+                replacement.SetTexture("_MainTex", source.GetTexture(key));
+                replacement.SetTextureScale("_MainTex", source.GetTextureScale(key));
+                replacement.SetTextureOffset("_MainTex", source.GetTextureOffset(key));
+                break;
             }
             var tint = source.HasProperty("_Color") ? source.GetColor("_Color") :
                 source.HasProperty("_BaseColor") ? source.GetColor("_BaseColor") : Color.white;
             tint.a = 1f;
             replacement.SetColor("_Color", tint);
             replacement.SetFloat("_Cull",dungeon ? 0f : 2f);
-            replacement.SetFloat("_Glossiness", source.HasProperty("_Glossiness") ?
-                Mathf.Min(.28f, source.GetFloat("_Glossiness")) : .15f);
-
-            string n = (source.name + " " + objectName).ToLowerInvariant();
-            bool foliage = n.Contains("grass") || n.Contains("leaf") ||
-                n.Contains("plant") || n.Contains("fern") || n.Contains("bush") ||
-                n.Contains("tree") || n.Contains("moss");
-            bool earthy = n.Contains("dirt") || n.Contains("ground") ||
-                n.Contains("earth") || n.Contains("sand") || n.Contains("soil");
-            replacement.SetTexture("_DarkTex", foliage && forest != null ? forest :
-                earthy && ground != null ? ground : stone);
-            replacement.SetColor("_DarkTint", foliage ? new Color(.49f,.68f,.70f) :
-                earthy ? new Color(.57f,.65f,.72f) : new Color(.65f,.72f,.78f));
-            replacement.SetFloat("_DarkMix", dungeon ? .48f : foliage ? .66f : .82f);
-            replacement.SetFloat("_DarkTileScale", foliage ? .85f : 1.15f);
+            replacement.SetColor("_DarkTint", dungeon ? new Color(.68f,.64f,.82f) : new Color(.52f,.70f,.76f));
             return replacement;
         }
 

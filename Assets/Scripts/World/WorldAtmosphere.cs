@@ -122,7 +122,8 @@ namespace EchoIslands
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.fogColor = Color.Lerp(dungeon?new Color(.24f,.155f,.087f):lightFog,darkFog,blend);
+            RenderSettings.fogColor = Color.Lerp(dungeon ? new Color(.24f,.155f,.087f) : lightFog,
+                dungeon ? new Color(.061f,.026f,.074f) : darkFog,blend);
             // Long vaults extend beyond the short dungeon far plane.
             // Make the end of the fog continuous instead of exposing the sky.
             if (view != null && view.cullingMask != 0)

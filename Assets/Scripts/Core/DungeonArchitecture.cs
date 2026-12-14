@@ -6,9 +6,11 @@ namespace EchoIslands
 {
     public static partial class DungeonCampaignBuilder
     {
+        enum VaultStyle { Amber, Iron, Cloister, Furnace }
+
         // Reuse a single mesh per room profile, independent of world and heading.
         // Trim, mortar gaps, ironwork and arch stones don't create physics bodies.
-        static readonly Dictionary<(float length,float height,float baseY), Mesh> galleries = new();
+        static readonly Dictionary<(float length,float height,float baseY,VaultStyle style), Mesh> galleries = new();
         static readonly Dictionary<Vector2, Mesh> gratings = new();
         static Mesh cryptPiers, sealArrows;
 
@@ -85,19 +87,26 @@ namespace EchoIslands
                 Course(new Vector2(l,b),new Vector2(r,b),new Vector2(r,t),new Vector2(l,t),z,depth,shade);
             }
 
-            public void Arch(float z, float spring, float radius, float rise, float depth)
+            public void Arch(float z, float spring, float radius, float rise, float depth, VaultStyle style = VaultStyle.Amber)
             {
                 const int count = 15;
-                Vector2 Ring(float angle, float extra) =>
-                    new((radius+extra)*Mathf.Cos(angle), spring + (rise+extra)*Mathf.Sin(angle));
+                Vector2 Ring(float angle, float extra)
+                {
+                    float t = Mathf.Sin(angle);
+                    // Squarer shoulders in the foundry. Keep the same clear span.
+                    if (style == VaultStyle.Furnace) t += .72f*t*(1f-t);
+                    return new Vector2((radius+extra)*Mathf.Cos(angle), spring + (rise+extra)*t);
+                }
                 for (int j=0; j<count; j++)
                 {
                     bool key = j == count/2;
                     float a = j == 0 ? 0f : Mathf.PI * (j+.015f)/count;
                     float b = j == count-1 ? Mathf.PI : Mathf.PI * (j+.985f)/count;
                     float inner = key ? -.13f : 0f;
+                    bool band = style == VaultStyle.Iron && j%3==1;
+                    float shade = key ? 1.46f : band ? .48f : .92f+.095f*(j%3);
                     Course(Ring(a,inner),Ring(a,.48f),Ring(b,.48f),Ring(b,inner),z,
-                        depth+(key ? .19f : 0f),key?1.46f:.92f+.095f*(j%3));
+                        depth+(key ? .19f : band ? .12f : 0f),shade);
                 }
             }
 
@@ -140,9 +149,10 @@ namespace EchoIslands
             return item;
         }
 
-        static Mesh Gallery(float length, float height, bool gravity, int bays, float baseY = -3f)
+        static Mesh Gallery(float length, float height, bool gravity, int bays, float baseY = -3f,
+            VaultStyle style = VaultStyle.Amber)
         {
-            var key = (length,height,baseY);
+            var key = (length,height,baseY,style);
             if (galleries.TryGetValue(key,out var existing) && existing != null) return existing;
             var stonework = new Masonry();
             float pitch = length/bays;
@@ -152,11 +162,25 @@ namespace EchoIslands
             for (int j=1; j<bays; j++)
             {
                 float z = j*pitch;
-                stonework.Arch(z,spring,ribX-.29f,height-spring-.58f,.64f);
+                float rise = height-spring-.58f;
+                if (style == VaultStyle.Cloister)
+                {
+                    stonework.Arch(z-.24f,spring,ribX-.29f,rise,.24f);
+                    stonework.Arch(z+.24f,spring,ribX-.29f,rise,.24f);
+                }
+                else stonework.Arch(z,spring,ribX-.29f,rise,style == VaultStyle.Iron ? .85f : .64f,style);
                 for (int side=-1; side<=1; side+=2)
                 {
                     float x = side*ribX;
                     stonework.Block(x,(spring+baseY)*.5f,z,width,spring-baseY,.82f,.83f);
+                    if (style == VaultStyle.Iron || style == VaultStyle.Furnace)
+                    {
+                        float band = style == VaultStyle.Iron ? .48f : 1.35f;
+                        // The side landing extends to 5.41 m in gravity halls.
+                        float bandX = x + (gravity ? side*.07f : 0f);
+                        stonework.Block(bandX,1.08f,z,width+.13f,.20f,.96f,band);
+                        stonework.Block(bandX,spring-1.08f,z,width+.13f,.20f,.96f,band);
+                    }
                     stonework.Block(x,-.29f,z,width+.39f,1.08f,1.29f,.95f);
                     stonework.Block(x,.33f,z,width+.49f,.20f,1.40f,1.17f);
                     stonework.Block(x,spring-.40f,z,width+.18f,.50f,1.01f,.75f);

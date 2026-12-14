@@ -5,6 +5,7 @@ Shader "Echo/GardenGround"
         [PerRendererData] _Control ("Painted path", 2D) = "red" {}
         _Grass ("Meadow", 2D) = "white" {}
         _Trail ("Trail", 2D) = "white" {}
+        _DarkGrass ("Cursed meadow", 2D) = "gray" {}
         _EchoTerrainDark ("Cursed soil", 2D) = "gray" {}
     }
     SubShader
@@ -22,7 +23,7 @@ Shader "Echo/GardenGround"
             #include "Lighting.cginc"
             #include "EchoTerrainColor.cginc"
 
-            sampler2D _Control, _Grass, _Trail;
+            sampler2D _Control;
             float4 _Control_TexelSize;
             struct Varyings
             {
@@ -52,10 +53,7 @@ Shader "Echo/GardenGround"
                 half path = tex2D(_Control, saturate(maskUV)).g;
                 float2 outside = max(abs(i.uv-.5)-.5, 0);
                 path *= saturate(1 - 48 * max(outside.x,outside.y));
-                // Both terrain layers repeat every five metres on a 100 m tile.
-                float2 uv = i.uv * 20;
-                fixed3 painted = lerp(tex2D(_Grass, uv).rgb, tex2D(_Trail, uv).rgb, path);
-                half3 albedo = EchoTerrainColor(painted, i.uv);
+                half3 albedo = EchoTerrainColor(path, i.uv * 20);
                 // Keep the painted trail legible after the bridge appears.
                 half3 moonlight = half3(.04, .087, .105) * path * saturate(_EchoWorldBlend);
                 fixed4 c = fixed4(albedo * i.light + moonlight + EchoCrest(i.world), 1);

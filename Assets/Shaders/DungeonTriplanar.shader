@@ -3,6 +3,7 @@ Shader "Echo/DungeonTriplanar"
     Properties
     {
         _Color ("Light world tint", Color) = (1,1,1,1)
+        _TorchTint ("Sconce colour", Color) = (1,.68,.32,1)
         _DarkColor ("Dark world tint", Color) = (0.84,0.9,1,1)
         _MainTex ("Original light-world texture", 2D) = "white" {}
         _DarkTex ("Alternative dark-world texture", 2D) = "gray" {}
@@ -22,7 +23,7 @@ Shader "Echo/DungeonTriplanar"
         sampler2D _MainTex;
         sampler2D _DarkTex;
         fixed4 _Color;
-        fixed4 _DarkColor;
+        fixed4 _DarkColor, _TorchTint;
         half _TileScale, _Glossiness, _DarkGlow, _WallRatio, _VertexShade;
         #include "EchoShift.cginc"
         struct Input { float3 worldPos; float3 worldNormal; float4 color : COLOR; };
@@ -46,7 +47,7 @@ Shader "Echo/DungeonTriplanar"
             o.Emission = world * (dark * float3(.14,.54,.48) * _DarkGlow +
                 fissure * float3(.30,.055,.11));
             half glow = _VertexShade * IN.color.a;
-            half3 torch = lerp(half3(.46,.238,.052), half3(.018,.28,.29), world);
+            half3 torch = lerp(_TorchTint.rgb * half3(.46,.35,.21), half3(.115,.073,.285), world);
             half pool = saturate((.85 - IN.worldPos.y)*.31) * (1 - n.y*.83);
             o.Emission += glow * torch * (.52 + albedo) + pool * half3(.41,.074,.019);
             o.Emission += EchoCrest(IN.worldPos);
