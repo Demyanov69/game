@@ -9,9 +9,6 @@ namespace EchoIslands
     {
         readonly Dictionary<Terrain, Material> originals = new();
         Material renderingMaterial;
-        Terrain garden;
-        TerrainData originalGround, simpleGround;
-        TerrainCollider gardenCollider;
 
         void Start()
         {
@@ -19,14 +16,13 @@ namespace EchoIslands
             var darkGround = Resources.Load<Texture2D>("EchoWorldGround/DarkGround");
             if (shader != null && shader.isSupported && darkGround != null)
             {
-                renderingMaterial = new Material(shader) { name = "Echo Islands terrain", enableInstancing = true };
+                renderingMaterial = new Material(shader) { name = "Echo Islands terrain" };
                 Shader.SetGlobalTexture("_EchoTerrainDark", darkGround);
             }
 
             foreach (var terrain in Terrain.activeTerrains)
             {
-                SimplifyGarden(terrain);
-                terrain.drawInstanced = true;
+                terrain.drawInstanced = false;
                 terrain.heightmapPixelError = Mathf.Max(terrain.heightmapPixelError, 9f);
                 terrain.basemapDistance = Mathf.Min(terrain.basemapDistance, 30f);
                 terrain.treeDistance = Mathf.Min(terrain.treeDistance, 64f);
@@ -35,48 +31,12 @@ namespace EchoIslands
                 terrain.detailObjectDistance = Mathf.Min(terrain.detailObjectDistance, 18f);
                 terrain.detailObjectDensity = Mathf.Min(terrain.detailObjectDensity, .22f);
                 terrain.shadowCastingMode = ShadowCastingMode.Off;
-                if (renderingMaterial == null) continue;
+                if (!terrain.drawHeightmap || renderingMaterial == null) continue;
                 originals.Add(terrain, terrain.materialTemplate);
                 terrain.materialTemplate = renderingMaterial;
             }
 
             PrepareNearbyTrees();
-        }
-
-        // Grass density does not affect the stumps, mushrooms and bushes painted
-        // as trees. Thin those on the spawn tile, leaving the canopy and banks.
-        void SimplifyGarden(Terrain terrain)
-        {
-            var flow = LevelFlow.Instance;
-            if (garden != null || flow == null || flow.forestSpawn == null || terrain.terrainData == null) return;
-            Vector3 local = flow.forestSpawn.position - terrain.transform.position;
-            var data = terrain.terrainData;
-            if (local.x<0 || local.z<0 || local.x>=data.size.x || local.z>=data.size.z) return;
-            var models = data.treePrototypes;
-            var small = new bool[models.Length];
-            for (int i=0;i<models.Length;i++)
-            {
-                string name = models[i].prefab != null ? models[i].prefab.name : "";
-                small[i] = name.Contains("Shrub") || name.Contains("stump") || name.Contains("Mushroom");
-            }
-            var kept = new List<TreeInstance>(data.treeInstanceCount);
-            int detail = 0;
-            foreach (var tree in data.treeInstances)
-            {
-                if (small[tree.prototypeIndex] && ++detail%2 == 0) continue;
-                kept.Add(tree);
-            }
-            if (kept.Count == data.treeInstanceCount) return;
-            garden = terrain;
-            originalGround = data;
-            simpleGround = Instantiate(data);
-            simpleGround.SetTreeInstances(kept.ToArray(),false);
-            garden.terrainData = simpleGround;
-            if (garden.TryGetComponent<TerrainCollider>(out var collider) && collider.terrainData == data)
-            {
-                gardenCollider = collider;
-                gardenCollider.terrainData = simpleGround;
-            }
         }
 
         static void PrepareNearbyTrees()
@@ -118,9 +78,6 @@ namespace EchoIslands
 
         void OnDestroy()
         {
-            if (garden != null) garden.terrainData = originalGround;
-            if (gardenCollider != null) gardenCollider.terrainData = originalGround;
-            if (simpleGround != null) Destroy(simpleGround);
             foreach (var pair in originals)
                 if (pair.Key != null) pair.Key.materialTemplate = pair.Value;
             if (renderingMaterial != null) Destroy(renderingMaterial);

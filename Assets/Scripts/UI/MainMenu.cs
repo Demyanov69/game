@@ -335,9 +335,8 @@ namespace EchoIslands
             Slider(107,"Звуки","echo_sfx",.88f);
             Slider(120,"Мышь","echo_sensitivity",2.2f,.45f,5f);
             if (Button(130,Screen.fullScreen ? "Полный экран" : "В окне")) Screen.fullScreen = !Screen.fullScreen;
-            else if (Button(155,QualitySettings.vSyncCount>0 ? "VSync  вкл" : "VSync  выкл")) QualitySettings.vSyncCount = QualitySettings.vSyncCount > 0 ? 0 : 1;
-            else if (Button(180,"Сброс прогресса")) PageTo(Page.Confirm);
-            else if (Button(205,"Назад")) PageTo(returnPage);
+            else if (Button(155,"Сброс прогресса")) PageTo(Page.Confirm);
+            else if (Button(180,"Назад")) PageTo(returnPage);
         }
 
         void OnDestroy()

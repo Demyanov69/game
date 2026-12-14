@@ -9,7 +9,7 @@ namespace EchoIslands
     {
         // These dimensions correspond to the PT_Wooden_Bridge_02 prefab used in Main.unity.
         // The bridge is oriented along local +X, with its deck centred ~1.3m from its pivot.
-        const float RiverWallLength = 170f;
+        const float RiverWallLength = 24f;
         const float RiverWallHeight = 35f;
         const float HalfCrossingWidth = 2.8f;
         const float DeckCenterX = 1.30f;

@@ -17,7 +17,6 @@ namespace EchoIslands
             }
         }
         public static int SavedLevel => Mathf.Clamp(PlayerPrefs.GetInt(SaveKey,1),1,5);
-        public static bool HasCheckpointFormat => PlayerPrefs.HasKey("echo_checkpoint_id");
         const int DungeonLayoutVersion = 3;
         public static bool HasCurrentDungeonLayout => PlayerPrefs.GetInt("echo_dungeon_layout",0) == DungeonLayoutVersion;
         public static int SavedCheckpoint => PlayerPrefs.GetInt("echo_checkpoint_id",0);
@@ -25,10 +24,6 @@ namespace EchoIslands
         public static bool SavedDepositedStaff => PlayerPrefs.GetInt("echo_staff_deposited",0) != 0;
         public static bool HasSave => PlayerPrefs.HasKey(SaveKey);
         public static bool AllComplete => PlayerPrefs.GetInt("echo_complete",0)!=0;
-        public static Vector3 SavedPosition => new Vector3(
-            PlayerPrefs.GetFloat("echo_save_x",0f),
-            PlayerPrefs.GetFloat("echo_save_y",1.3f),
-            PlayerPrefs.GetFloat("echo_save_z",0f));
         public static WorldKind SavedWorld => PlayerPrefs.GetInt("echo_save_world",0)==1?WorldKind.Dark:WorldKind.Light;
         public static bool SavedStaff => PlayerPrefs.GetInt("echo_save_staff",0)==1;
         public static bool SavedClockRunning => PlayerPrefs.GetInt("echo_vault_running",0)==1;

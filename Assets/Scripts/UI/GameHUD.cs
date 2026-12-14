@@ -96,11 +96,7 @@ namespace EchoIslands
             string prompt = Time.time<noticeUntil ? notice : focus;
             if (string.IsNullOrEmpty(prompt)) return;
             px = Mathf.Min(px,Screen.width/(prompt.Length*6f+16f));
-            float width = (prompt.Length*6+12)*px;
-            var area = new Rect(x-width*.5f,y*1.17f,width,16*px);
-            Fill(area,Ink);
-            Fill(new Rect(area.x,area.y,px,area.height),accent);
-            Text(prompt,area.center,px,Cream);
+            Text(prompt,new Vector2(x,y*1.17f+8*px),px,Color.white);
         }
     }
 }

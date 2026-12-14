@@ -3,6 +3,7 @@
 sampler2D _EchoTerrainDark;
 #include "EchoShift.cginc"
 
+#ifndef ECHO_GROUND_MESH
 // These Lambert passes use vertex normals, leaving the last two components
 // of tc free after Unity has expanded its instanced terrain patch.
 void EchoTerrainVert(inout appdata_full v, out Input data)
@@ -14,6 +15,7 @@ half3 GroundCrest(float4 tc)
 {
     return EchoCrest(float3(tc.z, _EchoTransitionOrigin.y, tc.w));
 }
+#endif
 
 fixed3 EchoTerrainColor(fixed3 albedo, float2 terrainUV)
 {

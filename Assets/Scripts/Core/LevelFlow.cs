@@ -73,7 +73,7 @@ namespace EchoIslands
                 veil = playCamera.gameObject.AddComponent<TransitionVeil>();
                 playCamera.allowHDR = false;
                 playCamera.allowMSAA = false;
-                playCamera.farClipPlane = 115f;
+                playCamera.farClipPlane = 80f;
             }
         }
 
@@ -223,7 +223,7 @@ namespace EchoIslands
 
             current = Mathf.Clamp(level,1,5);
             if (Controller != null) Controller.SetDungeonMovement(current > 1);
-            if (playCamera != null) playCamera.farClipPlane = current == 1 ? 115f : current == 4 ? 26f : 35f;
+            if (playCamera != null) playCamera.farClipPlane = current == 1 ? 80f : current == 4 ? 26f : 35f;
             HasBegun = true;
             finished = false;
             checkpoint = null;
@@ -301,8 +301,6 @@ namespace EchoIslands
                         break;
                     }
             }
-            else if (current == 1 && !GameProgress.HasCheckpointFormat)
-                MovePlayer(GameProgress.SavedPosition,forestSpawn != null ? forestSpawn.rotation : Quaternion.identity);
 
             if (tools != null)
             {

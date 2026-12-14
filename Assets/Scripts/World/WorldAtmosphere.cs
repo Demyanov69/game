@@ -13,7 +13,7 @@ namespace EchoIslands
         public Color lightDirectional = new Color(1f,.91f,.78f);
         public float lightAmbientIntensity = .70f;
         public float lightDirectionalIntensity = .72f;
-        public float lightFogDensity = .021f;
+        public float lightFogDensity = .031f;
 
         [Header("Dark world - infected black / turquoise")]
         public Color darkFog = new Color(0.025f, 0.039f, 0.067f, 1f);
@@ -23,7 +23,7 @@ namespace EchoIslands
         public Color darkDirectional = new Color(0.38f, 0.61f, 0.78f, 1f);
         public float darkAmbientIntensity = 0.72f;
         public float darkDirectionalIntensity = 0.78f;
-        public float darkFogDensity = .028f;
+        public float darkFogDensity = .038f;
 
         Camera view;
         CameraClearFlags forestClear;
