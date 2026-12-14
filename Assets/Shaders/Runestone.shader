@@ -37,14 +37,12 @@ Shader "Echo/Runestone"
                 float3 size : TEXCOORD1;
                 float3 normal : TEXCOORD2;
                 float3 world : TEXCOORD3;
-                half reveal : TEXCOORD4;
-                UNITY_FOG_COORDS(5)
+                UNITY_FOG_COORDS(4)
             };
 
             Varyings vert(appdata_base v)
             {
                 Varyings o;
-                o.reveal = PhaseAmount(_Presence, _EchoWorldBlend);
                 o.local = v.vertex.xyz;
                 o.normal = v.normal;
                 o.size = float3(length(unity_ObjectToWorld._m00_m10_m20),
@@ -165,9 +163,15 @@ Shader "Echo/Runestone"
                     top = lerp(top,guide,inside(notch,.013));
                 }
                 color = lerp(body,top,face);
-                color += BridgePhase(i.world,i.reveal) * ink * 1.55;
-                half arc = saturate(1 - abs(length(p) - i.reveal*2.35) * 3);
-                color += (1-sharedDeck) * _EchoTransitionPulse * ink * (arc*.66 + (1-i.reveal)*.56);
+                // Use uniform state, not an interpolated visibility. Perspective
+                // correction can turn a constant 1 into a partial dissolve.
+                [branch] if (_Presence > .5 && _EchoTransitionPulse > 0)
+                {
+                    float reveal = PhaseAmount(_Presence, _EchoWorldBlend);
+                    color += BridgePhase(i.world,reveal) * ink * 1.55;
+                    half arc = saturate(1 - abs(length(p) - reveal*2.35) * 3);
+                    color += _EchoTransitionPulse * ink * (arc*.66 + (1-reveal)*.56);
+                }
                 color += EchoCrest(i.world)*.55;
                 UNITY_APPLY_FOG(i.fogCoord,color);
                 return fixed4(color,1);

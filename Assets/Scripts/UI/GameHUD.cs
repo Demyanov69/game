@@ -94,8 +94,11 @@ namespace EchoIslands
             Fill(new Rect(x-.8f*px,y-.8f*px,1.6f*px,1.6f*px),accent);
             string prompt = Time.time<noticeUntil ? notice : focus;
             if (string.IsNullOrEmpty(prompt)) return;
-            px = Mathf.Min(px,Screen.width/(prompt.Length*6f+16f));
-            Text(prompt,new Vector2(x,y*1.17f+8*px),px,Color.white);
+            // Scale hints smoothly and independently of the reticle and clock.
+            float font = Mathf.Max(24f, Screen.height / 28f);
+            font = Mathf.Min(font, Screen.width / (prompt.Length * .75f + 2f));
+            Label(new Rect(0, y*1.17f, Screen.width, font*1.6f), prompt,
+                font, Color.white, TextAnchor.MiddleCenter, true);
         }
     }
 }

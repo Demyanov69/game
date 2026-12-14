@@ -4,7 +4,7 @@
 // Stable surfaces skip the mask. Only the visible side of a cut glows.
 half BridgePhase(float3 world, float visibility)
 {
-    [branch] if (visibility >= 1.0) return 0;
+    [branch] if (visibility >= .99999) return 0;
     float3 p = floor(world * 8.0 + float3(.37,.13,.73));
     p = frac(p*.1031);
     p += dot(p,p.yzx+33.33);
